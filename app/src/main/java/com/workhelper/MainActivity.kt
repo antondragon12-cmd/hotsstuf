@@ -33,7 +33,7 @@ import java.util.Locale
 private const val HOURLY_RATE = 900.0
 
 data class Entry(val type: String, val title: String, val detail: String, val date: String)
-data class Shift(val date: String, val hours: Double, val note: String)
+data class Shift(val date: String, val hours: Double, val note: String, val rate: Double = HOURLY_RATE)
 data class Payment(val date: String, val amount: Double, val note: String)
 
 class MainActivity : ComponentActivity() {
@@ -51,6 +51,9 @@ fun WorkHelperApp() {
     var entries by remember { mutableStateOf(loadEntries(prefs.getString("entries", "[]") ?: "[]")) }
     var shifts by remember { mutableStateOf(loadShifts(prefs.getString("shifts", "[]") ?: "[]")) }
     var payments by remember { mutableStateOf(loadPayments(prefs.getString("payments", "[]") ?: "[]")) }
+    var hourlyRate by remember { mutableDoubleStateOf(prefs.getFloat("hourly_rate", HOURLY_RATE.toFloat()).toDouble()) }
+    var rateInput by remember { mutableStateOf(hourlyRate.toString()) }
+    var showRateDialog by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
     var showAdd by remember { mutableStateOf(false) }
     var showShiftDialog by remember { mutableStateOf(false) }
@@ -73,7 +76,7 @@ fun WorkHelperApp() {
     }
     fun saveShifts() {
         val arr = JSONArray()
-        shifts.forEach { arr.put(JSONObject().put("date", it.date).put("hours", it.hours).put("note", it.note)) }
+        shifts.forEach { arr.put(JSONObject().put("date", it.date).put("hours", it.hours).put("note", it.note).put("rate", it.rate)) }
         prefs.edit().putString("shifts", arr.toString()).apply()
     }
     fun savePayments() {
@@ -148,17 +151,20 @@ fun WorkHelperApp() {
                         EntryList(entries.takeLast(5).reversed())
                     }
                     1 -> {
-                        val earnedAll = shifts.sumOf { it.hours * HOURLY_RATE }
+                        val earnedAll = shifts.sumOf { it.hours * it.rate }
                         val paidAll = payments.sumOf { it.amount }
                         val balance = earnedAll - paidAll
-                        val weekEarned = shifts.filter { isInCurrentWeek(it.date) }.sumOf { it.hours * HOURLY_RATE }
-                        val monthEarned = shifts.filter { isInCurrentMonth(it.date) }.sumOf { it.hours * HOURLY_RATE }
+                        val weekEarned = shifts.filter { isInCurrentWeek(it.date) }.sumOf { it.hours * it.rate }
+                        val monthEarned = shifts.filter { isInCurrentMonth(it.date) }.sumOf { it.hours * it.rate }
                         Text("Табель рабочего времени", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
                         Card(shape=RoundedCornerShape(18.dp)) {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement=Arrangement.spacedBy(7.dp)) {
                                 Text("Твоя ставка", style=MaterialTheme.typography.labelMedium, color=MaterialTheme.colorScheme.secondary)
-                                Text("900 ₽ / час", style=MaterialTheme.typography.headlineMedium, fontWeight=FontWeight.Bold)
+                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                    Text("${money(hourlyRate)} / час", modifier=Modifier.weight(1f), style=MaterialTheme.typography.headlineMedium, fontWeight=FontWeight.Bold)
+                                    TextButton(onClick={ rateInput=hourlyRate.toString(); showRateDialog=true }) { Text("Изменить") }
+                                }
                                 HorizontalDivider()
                                 SummaryLine("Заработано всего", money(earnedAll))
                                 SummaryLine("Получено выплат", money(paidAll))
@@ -184,10 +190,10 @@ fun WorkHelperApp() {
                                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment=Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
                                             Text(s.date, fontWeight=FontWeight.SemiBold)
-                                            Text("${formatHours(s.hours)} ч × 900 ₽", style=MaterialTheme.typography.bodySmall)
+                                            Text("${formatHours(s.hours)} ч × ${money(s.rate)}", style=MaterialTheme.typography.bodySmall)
                                             if(s.note.isNotBlank()) Text(s.note, style=MaterialTheme.typography.bodySmall)
                                         }
-                                        Text(money(s.hours*HOURLY_RATE), fontWeight=FontWeight.Bold, color=MaterialTheme.colorScheme.secondary)
+                                        Text(money(s.hours*s.rate), fontWeight=FontWeight.Bold, color=MaterialTheme.colorScheme.secondary)
                                     }
                                 }
                             }
@@ -213,6 +219,25 @@ fun WorkHelperApp() {
             }
         }
 
+        if(showRateDialog) AlertDialog(
+            onDismissRequest={showRateDialog=false},
+            title={Text("Изменить часовую ставку")},
+            text={
+                Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value=rateInput,onValueChange={rateInput=it.replace(',', '.')},label={Text("Ставка за час, ₽")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
+                    Text("Новая ставка будет применяться только к новым сменам. Старые смены сохранят прежнюю ставку.")
+                }
+            },
+            confirmButton={TextButton(onClick={
+                val newRate=rateInput.toDoubleOrNull()
+                if(newRate!=null && newRate>0 && newRate<=1000000) {
+                    hourlyRate=newRate
+                    prefs.edit().putFloat("hourly_rate",newRate.toFloat()).apply()
+                    showRateDialog=false
+                }
+            }) { Text("Сохранить") }},
+            dismissButton={TextButton(onClick={showRateDialog=false}) { Text("Отмена") }}
+        )
         if(showShiftDialog) AlertDialog(
             onDismissRequest={showShiftDialog=false}, title={Text("Новая смена")},
             text={
@@ -220,12 +245,12 @@ fun WorkHelperApp() {
                     DatePickerButton("Дата смены", shiftDate) { shiftDate = it }
                     OutlinedTextField(value=shiftHours,onValueChange={shiftHours=it.replace(',', '.')},label={Text("Отработано часов")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
                     OutlinedTextField(value=shiftNote,onValueChange={shiftNote=it},label={Text("Примечание (необязательно)")},singleLine=true)
-                    Text("Начисление: ${money((shiftHours.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)*HOURLY_RATE)}",color=MaterialTheme.colorScheme.secondary)
+                    Text("Начисление: ${money((shiftHours.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)*hourlyRate)}",color=MaterialTheme.colorScheme.secondary)
                 }
             },
             confirmButton={TextButton(onClick={
                 val h=shiftHours.toDoubleOrNull()
-                if(validDate(shiftDate) && h!=null && h>0 && h<=24) { shifts=shifts+Shift(shiftDate,h,shiftNote.trim()); saveShifts(); showShiftDialog=false }
+                if(validDate(shiftDate) && h!=null && h>0 && h<=24) { shifts=shifts+Shift(shiftDate,h,shiftNote.trim(),hourlyRate); saveShifts(); showShiftDialog=false }
             }) { Text("Сохранить") }},
             dismissButton={TextButton(onClick={showShiftDialog=false}) { Text("Отмена") }}
         )
@@ -338,7 +363,7 @@ fun loadEntries(raw:String):List<Entry> = runCatching {
     val arr=JSONArray(raw); (0 until arr.length()).map { i -> val o=arr.getJSONObject(i); Entry(o.optString("type"),o.optString("title"),o.optString("detail"),o.optString("date")) }
 }.getOrDefault(emptyList())
 fun loadShifts(raw:String):List<Shift> = runCatching {
-    val arr=JSONArray(raw); (0 until arr.length()).map { i -> val o=arr.getJSONObject(i); Shift(o.optString("date"),o.optDouble("hours"),o.optString("note")) }
+    val arr=JSONArray(raw); (0 until arr.length()).map { i -> val o=arr.getJSONObject(i); Shift(o.optString("date"),o.optDouble("hours"),o.optString("note"),o.optDouble("rate", HOURLY_RATE)) }
 }.getOrDefault(emptyList())
 fun loadPayments(raw:String):List<Payment> = runCatching {
     val arr=JSONArray(raw); (0 until arr.length()).map { i -> val o=arr.getJSONObject(i); Payment(o.optString("date"),o.optDouble("amount"),o.optString("note")) }
