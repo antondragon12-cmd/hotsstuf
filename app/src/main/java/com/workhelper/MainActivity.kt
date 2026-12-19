@@ -276,6 +276,17 @@ fun WorkHelperApp() {
         }
 
 
+        if (deleteWorkIndex >= 0) AlertDialog(
+            onDismissRequest={deleteWorkIndex=-1},
+            title={Text("Удалить запись?")},
+            text={Text("Запись будет удалена из журнала судовой изоляции.")},
+            confirmButton={TextButton(onClick={
+                workRecords=workRecords.filterIndexed { index, _ -> index!=deleteWorkIndex }
+                saveWorkRecords()
+                deleteWorkIndex=-1
+            }) { Text("Удалить") }},
+            dismissButton={TextButton(onClick={deleteWorkIndex=-1}) { Text("Отмена") }}
+        )
         if (showWorkDialog) AlertDialog(
             onDismissRequest={showWorkDialog=false; editingWorkIndex=-1},
             title={Text(if(editingWorkIndex>=0) "Изменить запись" else "Новая изоляционная работа")},
