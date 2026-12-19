@@ -54,6 +54,8 @@ fun WorkHelperApp() {
     var payments by remember { mutableStateOf(loadPayments(prefs.getString("payments", "[]") ?: "[]")) }
     var workRecords by remember { mutableStateOf(loadWorkRecords(prefs.getString("work_records", "[]") ?: "[]")) }
     var showWorkDialog by remember { mutableStateOf(false) }
+    var editingWorkIndex by remember { mutableIntStateOf(-1) }
+    var deleteWorkIndex by remember { mutableIntStateOf(-1) }
     var workVessel by remember { mutableStateOf("") }
     var workType by remember { mutableStateOf("") }
     var workMaterial by remember { mutableStateOf("") }
@@ -244,7 +246,8 @@ fun WorkHelperApp() {
                             if (workRecords.isEmpty()) {
                                 Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment=Alignment.Center) { Text("Пока нет выполненных работ. Нажми +, чтобы добавить запись.") }
                             } else LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                                items(workRecords.reversed()) { w ->
+                                items(workRecords.indices.reversed().toList()) { index ->
+                                    val w=workRecords[index]
                                     Card(shape=RoundedCornerShape(14.dp)) {
                                         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement=Arrangement.spacedBy(3.dp)) {
                                             Text(w.vessel, fontWeight=FontWeight.Bold)
@@ -253,6 +256,10 @@ fun WorkHelperApp() {
                                             if (w.material.isNotBlank()) Text("Материал: ${w.material}")
                                             Text(w.date, style=MaterialTheme.typography.labelSmall)
                                             if (w.note.isNotBlank()) Text(w.note, style=MaterialTheme.typography.bodySmall)
+                                            Row(horizontalArrangement=Arrangement.End, modifier=Modifier.fillMaxWidth()) {
+                                                TextButton(onClick={ editingWorkIndex=index; workDate=w.date; workVessel=w.vessel; workType=w.workType; workMaterial=w.material; workQuantity=w.quantity.toString(); workUnit=w.unit; workHours=w.hours.toString(); workNote=w.note; showWorkDialog=true }) { Icon(Icons.Default.Edit, null); Text("Изменить") }
+                                                TextButton(onClick={ deleteWorkIndex=index }) { Icon(Icons.Default.Delete, null); Text("Удалить") }
+                                            }
                                         }
                                     }
                                 }
@@ -270,8 +277,8 @@ fun WorkHelperApp() {
 
 
         if (showWorkDialog) AlertDialog(
-            onDismissRequest={showWorkDialog=false},
-            title={Text("Новая изоляционная работа")},
+            onDismissRequest={showWorkDialog=false; editingWorkIndex=-1},
+            title={Text(if(editingWorkIndex>=0) "Изменить запись" else "Новая изоляционная работа")},
             text={
                 Column(verticalArrangement=Arrangement.spacedBy(7.dp)) {
                     DatePickerButton("Дата", workDate) { workDate=it }
@@ -293,7 +300,9 @@ fun WorkHelperApp() {
                 val q=workQuantity.toDoubleOrNull()
                 val h=workHours.toDoubleOrNull() ?: 0.0
                 if(validDate(workDate) && workVessel.isNotBlank() && workType.isNotBlank() && q!=null && q>0 && h>=0) {
-                    workRecords=workRecords+WorkRecord(workDate,workVessel.trim(),workType.trim(),workMaterial.trim(),q,workUnit,h,workNote.trim())
+                    val updated=WorkRecord(workDate,workVessel.trim(),workType.trim(),workMaterial.trim(),q,workUnit,h,workNote.trim())
+                    workRecords=if(editingWorkIndex>=0) workRecords.toMutableList().also { it[editingWorkIndex]=updated } else workRecords+updated
+                    editingWorkIndex=-1
                     saveWorkRecords()
                     showWorkDialog=false
                 }
