@@ -71,6 +71,10 @@ fun WorkHelperApp() {
     var showAdd by remember { mutableStateOf(false) }
     var showShiftDialog by remember { mutableStateOf(false) }
     var showPaymentDialog by remember { mutableStateOf(false) }
+    var editingShiftIndex by remember { mutableIntStateOf(-1) }
+    var deleteShiftIndex by remember { mutableIntStateOf(-1) }
+    var editingPaymentIndex by remember { mutableIntStateOf(-1) }
+    var deletePaymentIndex by remember { mutableIntStateOf(-1) }
     var kind by remember { mutableStateOf("Работа") }
     var title by remember { mutableStateOf("") }
     var detail by remember { mutableStateOf("") }
@@ -208,15 +212,25 @@ fun WorkHelperApp() {
                         Text("История смен", style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.SemiBold)
                         if(shifts.isEmpty()) Text("Пока нет смен. Нажми «Добавить смену».", Modifier.padding(vertical=12.dp), color=MaterialTheme.colorScheme.onSurfaceVariant)
                         else LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp), modifier=Modifier.weight(1f, fill=false)) {
-                            items(shifts.reversed()) { s ->
+                            items(shifts.indices.reversed().toList()) { index ->
+                                val s=shifts[index]
                                 Card(shape=RoundedCornerShape(12.dp)) {
-                                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment=Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(s.date, fontWeight=FontWeight.SemiBold)
-                                            Text("${formatHours(s.hours)} ч × ${money(s.rate)}", style=MaterialTheme.typography.bodySmall)
-                                            if(s.note.isNotBlank()) Text(s.note, style=MaterialTheme.typography.bodySmall)
+                                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                                        Row(verticalAlignment=Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(s.date, fontWeight=FontWeight.SemiBold)
+                                                Text("${formatHours(s.hours)} ч × ${money(s.rate)}", style=MaterialTheme.typography.bodySmall)
+                                                if(s.note.isNotBlank()) Text(s.note, style=MaterialTheme.typography.bodySmall)
+                                            }
+                                            Text(money(s.hours*s.rate), fontWeight=FontWeight.Bold, color=MaterialTheme.colorScheme.secondary)
                                         }
-                                        Text(money(s.hours*s.rate), fontWeight=FontWeight.Bold, color=MaterialTheme.colorScheme.secondary)
+                                        Row(horizontalArrangement=Arrangement.End, modifier=Modifier.fillMaxWidth()) {
+                                            TextButton(onClick={
+                                                editingShiftIndex=index; shiftDate=s.date; shiftHours=s.hours.toString()
+                                                shiftNote=s.note; showShiftDialog=true
+                                            }) { Icon(Icons.Default.Edit, null); Text("Изменить") }
+                                            TextButton(onClick={deleteShiftIndex=index}) { Icon(Icons.Default.Delete, null); Text("Удалить") }
+                                        }
                                     }
                                 }
                             }
@@ -224,10 +238,22 @@ fun WorkHelperApp() {
                         if(payments.isNotEmpty()) {
                             Spacer(Modifier.height(8.dp))
                             Text("Последние выплаты", style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.SemiBold)
-                            payments.takeLast(3).reversed().forEach { p ->
-                                Row(Modifier.fillMaxWidth().padding(vertical=4.dp), verticalAlignment=Alignment.CenterVertically) {
-                                    Text("${p.date}${if(p.note.isNotBlank()) " · ${p.note}" else ""}", Modifier.weight(1f), style=MaterialTheme.typography.bodySmall)
-                                    Text(money(p.amount), fontWeight=FontWeight.SemiBold)
+                            payments.indices.reversed().forEach { index ->
+                                val p=payments[index]
+                                Card(shape=RoundedCornerShape(10.dp), modifier=Modifier.fillMaxWidth().padding(vertical=3.dp)) {
+                                    Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                                        Row(verticalAlignment=Alignment.CenterVertically) {
+                                            Text("${p.date}${if(p.note.isNotBlank()) " · ${p.note}" else ""}", Modifier.weight(1f), style=MaterialTheme.typography.bodySmall)
+                                            Text(money(p.amount), fontWeight=FontWeight.SemiBold)
+                                        }
+                                        Row(horizontalArrangement=Arrangement.End, modifier=Modifier.fillMaxWidth()) {
+                                            TextButton(onClick={
+                                                editingPaymentIndex=index; paymentDate=p.date; paymentAmount=p.amount.toString()
+                                                paymentNote=p.note; showPaymentDialog=true
+                                            }) { Icon(Icons.Default.Edit, null); Text("Изменить") }
+                                            TextButton(onClick={deletePaymentIndex=index}) { Icon(Icons.Default.Delete, null); Text("Удалить") }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -339,8 +365,30 @@ fun WorkHelperApp() {
             }) { Text("Сохранить") }},
             dismissButton={TextButton(onClick={showRateDialog=false}) { Text("Отмена") }}
         )
+        if(deleteShiftIndex >= 0) AlertDialog(
+            onDismissRequest={deleteShiftIndex=-1},
+            title={Text("Удалить смену?")},
+            text={Text("Смена и её начисление будут удалены из табеля.")},
+            confirmButton={TextButton(onClick={
+                shifts=shifts.filterIndexed { index, _ -> index!=deleteShiftIndex }
+                saveShifts()
+                deleteShiftIndex=-1
+            }) { Text("Удалить") }},
+            dismissButton={TextButton(onClick={deleteShiftIndex=-1}) { Text("Отмена") }}
+        )
+        if(deletePaymentIndex >= 0) AlertDialog(
+            onDismissRequest={deletePaymentIndex=-1},
+            title={Text("Удалить выплату?")},
+            text={Text("Выплата будет удалена, а остаток к получению пересчитан.")},
+            confirmButton={TextButton(onClick={
+                payments=payments.filterIndexed { index, _ -> index!=deletePaymentIndex }
+                savePayments()
+                deletePaymentIndex=-1
+            }) { Text("Удалить") }},
+            dismissButton={TextButton(onClick={deletePaymentIndex=-1}) { Text("Отмена") }}
+        )
         if(showShiftDialog) AlertDialog(
-            onDismissRequest={showShiftDialog=false}, title={Text("Новая смена")},
+            onDismissRequest={showShiftDialog=false; editingShiftIndex=-1}, title={Text(if(editingShiftIndex>=0) "Изменить смену" else "Новая смена")},
             text={
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     DatePickerButton("Дата смены", shiftDate) { shiftDate = it }
@@ -351,12 +399,17 @@ fun WorkHelperApp() {
             },
             confirmButton={TextButton(onClick={
                 val h=shiftHours.toDoubleOrNull()
-                if(validDate(shiftDate) && h!=null && h>0 && h<=24) { shifts=shifts+Shift(shiftDate,h,shiftNote.trim(),hourlyRate); saveShifts(); showShiftDialog=false }
+                if(validDate(shiftDate) && h!=null && h>0 && h<=24) {
+                    val updated=Shift(shiftDate,h,shiftNote.trim(),if(editingShiftIndex>=0) shifts[editingShiftIndex].rate else hourlyRate)
+                    shifts=if(editingShiftIndex>=0) shifts.toMutableList().also { it[editingShiftIndex]=updated } else shifts+updated
+                    editingShiftIndex=-1
+                    saveShifts(); showShiftDialog=false
+                }
             }) { Text("Сохранить") }},
-            dismissButton={TextButton(onClick={showShiftDialog=false}) { Text("Отмена") }}
+            dismissButton={TextButton(onClick={showShiftDialog=false; editingShiftIndex=-1}) { Text("Отмена") }}
         )
         if(showPaymentDialog) AlertDialog(
-            onDismissRequest={showPaymentDialog=false}, title={Text("Новая выплата")},
+            onDismissRequest={showPaymentDialog=false; editingPaymentIndex=-1}, title={Text(if(editingPaymentIndex>=0) "Изменить выплату" else "Новая выплата")},
             text={
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     DatePickerButton("Дата выплаты", paymentDate) { paymentDate = it }
@@ -366,9 +419,14 @@ fun WorkHelperApp() {
             },
             confirmButton={TextButton(onClick={
                 val a=paymentAmount.toDoubleOrNull()
-                if(validDate(paymentDate) && a!=null && a>0) { payments=payments+Payment(paymentDate,a,paymentNote.trim()); savePayments(); showPaymentDialog=false }
+                if(validDate(paymentDate) && a!=null && a>0) {
+                    val updated=Payment(paymentDate,a,paymentNote.trim())
+                    payments=if(editingPaymentIndex>=0) payments.toMutableList().also { it[editingPaymentIndex]=updated } else payments+updated
+                    editingPaymentIndex=-1
+                    savePayments(); showPaymentDialog=false
+                }
             }) { Text("Сохранить") }},
-            dismissButton={TextButton(onClick={showPaymentDialog=false}) { Text("Отмена") }}
+            dismissButton={TextButton(onClick={showPaymentDialog=false; editingPaymentIndex=-1}) { Text("Отмена") }}
         )
         if(showAdd) AlertDialog(
             onDismissRequest={showAdd=false}, title={Text("Новая запись · $kind")},
