@@ -182,7 +182,7 @@ fun WorkHelperApp() {
                                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment=Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
                                             Text(s.date, fontWeight=FontWeight.SemiBold)
-                                            Text("\${formatHours(s.hours)} ч × 900 ₽", style=MaterialTheme.typography.bodySmall)
+                                            Text("${formatHours(s.hours)} ч × 900 ₽", style=MaterialTheme.typography.bodySmall)
                                             if(s.note.isNotBlank()) Text(s.note, style=MaterialTheme.typography.bodySmall)
                                         }
                                         Text(money(s.hours*HOURLY_RATE), fontWeight=FontWeight.Bold, color=MaterialTheme.colorScheme.secondary)
@@ -195,7 +195,7 @@ fun WorkHelperApp() {
                             Text("Последние выплаты", style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.SemiBold)
                             payments.takeLast(3).reversed().forEach { p ->
                                 Row(Modifier.fillMaxWidth().padding(vertical=4.dp), verticalAlignment=Alignment.CenterVertically) {
-                                    Text("\${p.date}\${if(p.note.isNotBlank()) " · \${p.note}" else ""}", Modifier.weight(1f), style=MaterialTheme.typography.bodySmall)
+                                    Text("${p.date}${if(p.note.isNotBlank()) " · ${p.note}" else ""}", Modifier.weight(1f), style=MaterialTheme.typography.bodySmall)
                                     Text(money(p.amount), fontWeight=FontWeight.SemiBold)
                                 }
                             }
@@ -218,7 +218,7 @@ fun WorkHelperApp() {
                     OutlinedTextField(value=shiftDate,onValueChange={shiftDate=it},label={Text("Дата (дд.мм.гггг)")},singleLine=true)
                     OutlinedTextField(value=shiftHours,onValueChange={shiftHours=it.replace(',', '.')},label={Text("Отработано часов")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
                     OutlinedTextField(value=shiftNote,onValueChange={shiftNote=it},label={Text("Примечание (необязательно)")},singleLine=true)
-                    Text("Начисление: \${money((shiftHours.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)*HOURLY_RATE)}",color=MaterialTheme.colorScheme.secondary)
+                    Text("Начисление: ${money((shiftHours.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)*HOURLY_RATE)}",color=MaterialTheme.colorScheme.secondary)
                 }
             },
             confirmButton={TextButton(onClick={
@@ -248,7 +248,7 @@ fun WorkHelperApp() {
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value=title,onValueChange={title=it},label={Text("Название / операция")})
                     OutlinedTextField(value=detail,onValueChange={detail=it},label={Text("Часы, объём, материал, сумма…")})
-                    Text("Дата: \${today()}",style=MaterialTheme.typography.labelSmall)
+                    Text("Дата: ${today()}",style=MaterialTheme.typography.labelSmall)
                 }
             },
             confirmButton={TextButton(onClick={
