@@ -35,6 +35,7 @@ private const val HOURLY_RATE = 900.0
 data class Entry(val type: String, val title: String, val detail: String, val date: String)
 data class Shift(val date: String, val hours: Double, val note: String, val rate: Double = HOURLY_RATE)
 data class Payment(val date: String, val amount: Double, val note: String)
+data class WorkRecord(val date: String, val vessel: String, val workType: String, val material: String, val quantity: Double, val unit: String, val hours: Double, val note: String)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,6 +52,16 @@ fun WorkHelperApp() {
     var entries by remember { mutableStateOf(loadEntries(prefs.getString("entries", "[]") ?: "[]")) }
     var shifts by remember { mutableStateOf(loadShifts(prefs.getString("shifts", "[]") ?: "[]")) }
     var payments by remember { mutableStateOf(loadPayments(prefs.getString("payments", "[]") ?: "[]")) }
+    var workRecords by remember { mutableStateOf(loadWorkRecords(prefs.getString("work_records", "[]") ?: "[]")) }
+    var showWorkDialog by remember { mutableStateOf(false) }
+    var workVessel by remember { mutableStateOf("") }
+    var workType by remember { mutableStateOf("") }
+    var workMaterial by remember { mutableStateOf("") }
+    var workQuantity by remember { mutableStateOf("") }
+    var workUnit by remember { mutableStateOf("м²") }
+    var workHours by remember { mutableStateOf("") }
+    var workNote by remember { mutableStateOf("") }
+    var workDate by remember { mutableStateOf(today()) }
     var hourlyRate by remember { mutableDoubleStateOf(prefs.getFloat("hourly_rate", HOURLY_RATE.toFloat()).toDouble()) }
     var rateInput by remember { mutableStateOf(hourlyRate.toString()) }
     var showRateDialog by remember { mutableStateOf(false) }
@@ -78,6 +89,15 @@ fun WorkHelperApp() {
         val arr = JSONArray()
         shifts.forEach { arr.put(JSONObject().put("date", it.date).put("hours", it.hours).put("note", it.note).put("rate", it.rate)) }
         prefs.edit().putString("shifts", arr.toString()).apply()
+    }
+    fun saveWorkRecords() {
+        val arr = JSONArray()
+        workRecords.forEach { w ->
+            arr.put(JSONObject().put("date", w.date).put("vessel", w.vessel).put("workType", w.workType)
+                .put("material", w.material).put("quantity", w.quantity).put("unit", w.unit)
+                .put("hours", w.hours).put("note", w.note))
+        }
+        prefs.edit().putString("work_records", arr.toString()).apply()
     }
     fun savePayments() {
         val arr = JSONArray()
@@ -127,6 +147,7 @@ fun WorkHelperApp() {
             floatingActionButton = {
                 FloatingActionButton(onClick = {
                     if (tab == 1) { shiftDate=today(); shiftHours=""; shiftNote=""; showShiftDialog=true }
+                    else if (tab == 2) { workDate=today(); workVessel=""; workType=""; workMaterial=""; workQuantity=""; workUnit="м²"; workHours=""; workNote=""; showWorkDialog=true }
                     else { kind = if(tab==2) "Работа" else "Склад"; title=""; detail=""; entryDate=today(); showAdd=true }
                 }) { Icon(Icons.Default.Add, "Добавить запись") }
             }
@@ -210,15 +231,75 @@ fun WorkHelperApp() {
                         }
                     }
                     else -> {
-                        val filtered=entries.filter { if(tab==2) it.type=="Работа" else it.type=="Склад" }.reversed()
+                        if (tab == 2) {
+                            Text("Журнал судовой изоляции", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
+                            Spacer(Modifier.height(8.dp))
+                            val totals = workRecords.groupBy { it.unit }.mapValues { entry -> entry.value.sumOf { it.quantity } }
+                            if (totals.isNotEmpty()) {
+                                Text("Итого по единицам", style=MaterialTheme.typography.titleMedium)
+                                Row(horizontalArrangement=Arrangement.spacedBy(6.dp), modifier=Modifier.fillMaxWidth()) {
+                                    totals.forEach { (unit, total) -> AssistChip(onClick={}, label={ Text("${formatHours(total)} $unit") }) }
+                                }
+                            }
+                            if (workRecords.isEmpty()) {
+                                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment=Alignment.Center) { Text("Пока нет выполненных работ. Нажми +, чтобы добавить запись.") }
+                            } else LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                items(workRecords.reversed()) { w ->
+                                    Card(shape=RoundedCornerShape(14.dp)) {
+                                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                                            Text(w.vessel, fontWeight=FontWeight.Bold)
+                                            Text(w.workType, style=MaterialTheme.typography.titleSmall)
+                                            Text("${formatHours(w.quantity)} ${w.unit} · ${formatHours(w.hours)} ч", color=MaterialTheme.colorScheme.secondary)
+                                            if (w.material.isNotBlank()) Text("Материал: ${w.material}")
+                                            Text(w.date, style=MaterialTheme.typography.labelSmall)
+                                            if (w.note.isNotBlank()) Text(w.note, style=MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                        val filtered=entries.filter { it.type=="Склад" }.reversed()
                         Text(if(tab==2) "Выполненные работы" else "Склад материалов", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
                         Spacer(Modifier.height(8.dp))
                         EntryList(filtered)
+                        }
                     }
                 }
             }
         }
 
+
+        if (showWorkDialog) AlertDialog(
+            onDismissRequest={showWorkDialog=false},
+            title={Text("Новая изоляционная работа")},
+            text={
+                Column(verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                    DatePickerButton("Дата", workDate) { workDate=it }
+                    OutlinedTextField(value=workVessel,onValueChange={workVessel=it},label={Text("Судно / помещение")},singleLine=true)
+                    OutlinedTextField(value=workType,onValueChange={workType=it},label={Text("Вид работ")},singleLine=true)
+                    OutlinedTextField(value=workMaterial,onValueChange={workMaterial=it},label={Text("Материал")},singleLine=true)
+                    OutlinedTextField(value=workQuantity,onValueChange={workQuantity=it.replace(',', '.')},label={Text("Объём")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
+                    Text("Единица измерения")
+                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                        listOf("м²","пог. м","шт.","сегм.").forEach { unit ->
+                            FilterChip(selected=workUnit==unit,onClick={workUnit=unit},label={Text(unit)})
+                        }
+                    }
+                    OutlinedTextField(value=workHours,onValueChange={workHours=it.replace(',', '.')},label={Text("Затрачено часов")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
+                    OutlinedTextField(value=workNote,onValueChange={workNote=it},label={Text("Примечание")})
+                }
+            },
+            confirmButton={TextButton(onClick={
+                val q=workQuantity.toDoubleOrNull()
+                val h=workHours.toDoubleOrNull() ?: 0.0
+                if(validDate(workDate) && workVessel.isNotBlank() && workType.isNotBlank() && q!=null && q>0 && h>=0) {
+                    workRecords=workRecords+WorkRecord(workDate,workVessel.trim(),workType.trim(),workMaterial.trim(),q,workUnit,h,workNote.trim())
+                    saveWorkRecords()
+                    showWorkDialog=false
+                }
+            }) { Text("Сохранить") }},
+            dismissButton={TextButton(onClick={showWorkDialog=false}) { Text("Отмена") }}
+        )
         if(showRateDialog) AlertDialog(
             onDismissRequest={showRateDialog=false},
             title={Text("Изменить часовую ставку")},
@@ -364,6 +445,14 @@ fun loadEntries(raw:String):List<Entry> = runCatching {
 }.getOrDefault(emptyList())
 fun loadShifts(raw:String):List<Shift> = runCatching {
     val arr=JSONArray(raw); (0 until arr.length()).map { i -> val o=arr.getJSONObject(i); Shift(o.optString("date"),o.optDouble("hours"),o.optString("note"),o.optDouble("rate", HOURLY_RATE)) }
+}.getOrDefault(emptyList())
+fun loadWorkRecords(raw:String):List<WorkRecord> = runCatching {
+    val arr=JSONArray(raw)
+    (0 until arr.length()).map { i ->
+        val o=arr.getJSONObject(i)
+        WorkRecord(o.optString("date"),o.optString("vessel"),o.optString("workType"),o.optString("material"),
+            o.optDouble("quantity"),o.optString("unit","м²"),o.optDouble("hours"),o.optString("note"))
+    }
 }.getOrDefault(emptyList())
 fun loadPayments(raw:String):List<Payment> = runCatching {
     val arr=JSONArray(raw); (0 until arr.length()).map { i -> val o=arr.getJSONObject(i); Payment(o.optString("date"),o.optDouble("amount"),o.optString("note")) }
