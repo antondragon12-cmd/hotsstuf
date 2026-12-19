@@ -1,5 +1,6 @@
 package com.workhelper
 
+import android.app.DatePickerDialog
 import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
@@ -57,6 +58,7 @@ fun WorkHelperApp() {
     var kind by remember { mutableStateOf("Работа") }
     var title by remember { mutableStateOf("") }
     var detail by remember { mutableStateOf("") }
+    var entryDate by remember { mutableStateOf(today()) }
     var shiftDate by remember { mutableStateOf(today()) }
     var shiftHours by remember { mutableStateOf("") }
     var shiftNote by remember { mutableStateOf("") }
@@ -122,7 +124,7 @@ fun WorkHelperApp() {
             floatingActionButton = {
                 FloatingActionButton(onClick = {
                     if (tab == 1) { shiftDate=today(); shiftHours=""; shiftNote=""; showShiftDialog=true }
-                    else { kind = if(tab==2) "Работа" else "Склад"; title=""; detail=""; showAdd=true }
+                    else { kind = if(tab==2) "Работа" else "Склад"; title=""; detail=""; entryDate=today(); showAdd=true }
                 }) { Icon(Icons.Default.Add, "Добавить запись") }
             }
         ) { padding ->
@@ -139,7 +141,7 @@ fun WorkHelperApp() {
                         Text("Быстрые действия", style=MaterialTheme.typography.titleMedium)
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             FilledTonalButton(onClick={tab=1; shiftDate=today(); shiftHours=""; shiftNote=""; showShiftDialog=true}) { Text("Добавить смену") }
-                            FilledTonalButton(onClick={kind="Работа"; title=""; detail=""; showAdd=true}) { Text("Записать работу") }
+                            FilledTonalButton(onClick={kind="Работа"; title=""; detail=""; entryDate=today(); showAdd=true}) { Text("Записать работу") }
                         }
                         Spacer(Modifier.height(18.dp))
                         Text("Последние записи", style=MaterialTheme.typography.titleMedium)
@@ -215,7 +217,7 @@ fun WorkHelperApp() {
             onDismissRequest={showShiftDialog=false}, title={Text("Новая смена")},
             text={
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value=shiftDate,onValueChange={shiftDate=it},label={Text("Дата (дд.мм.гггг)")},singleLine=true)
+                    DatePickerButton("Дата смены", shiftDate) { shiftDate = it }
                     OutlinedTextField(value=shiftHours,onValueChange={shiftHours=it.replace(',', '.')},label={Text("Отработано часов")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
                     OutlinedTextField(value=shiftNote,onValueChange={shiftNote=it},label={Text("Примечание (необязательно)")},singleLine=true)
                     Text("Начисление: ${money((shiftHours.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)*HOURLY_RATE)}",color=MaterialTheme.colorScheme.secondary)
@@ -231,7 +233,7 @@ fun WorkHelperApp() {
             onDismissRequest={showPaymentDialog=false}, title={Text("Новая выплата")},
             text={
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value=paymentDate,onValueChange={paymentDate=it},label={Text("Дата (дд.мм.гггг)")},singleLine=true)
+                    DatePickerButton("Дата выплаты", paymentDate) { paymentDate = it }
                     OutlinedTextField(value=paymentAmount,onValueChange={paymentAmount=it.replace(',', '.')},label={Text("Сумма, ₽")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
                     OutlinedTextField(value=paymentNote,onValueChange={paymentNote=it},label={Text("Примечание (необязательно)")},singleLine=true)
                 }
@@ -248,14 +250,36 @@ fun WorkHelperApp() {
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value=title,onValueChange={title=it},label={Text("Название / операция")})
                     OutlinedTextField(value=detail,onValueChange={detail=it},label={Text("Часы, объём, материал, сумма…")})
-                    Text("Дата: ${today()}",style=MaterialTheme.typography.labelSmall)
+                    DatePickerButton("Дата записи", entryDate) { entryDate = it }
                 }
             },
             confirmButton={TextButton(onClick={
-                if(title.isNotBlank()) { entries=entries+Entry(kind,title.trim(),detail.trim(),today()); saveEntries(); showAdd=false }
+                if(title.isNotBlank()) { entries=entries+Entry(kind,title.trim(),detail.trim(),entryDate); saveEntries(); showAdd=false }
             }) { Text("Сохранить") }},
             dismissButton={TextButton(onClick={showAdd=false}) { Text("Отмена") }}
         )
+    }
+}
+
+@Composable
+fun DatePickerButton(label: String, date: String, onDateSelected: (String) -> Unit) {
+    val context = LocalContext.current
+    OutlinedButton(onClick = {
+        val initial = parseDate(date) ?: Date()
+        val calendar = Calendar.getInstance().apply { time = initial }
+        DatePickerDialog(
+            context,
+            { _, year, month, day ->
+                onDateSelected(String.format(Locale("ru"), "%02d.%02d.%04d", day, month + 1, year))
+            },
+            calendar.get(Calendar.YEAR),
+            calendar.get(Calendar.MONTH),
+            calendar.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.CalendarMonth, contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Text("$label: $date")
     }
 }
 
