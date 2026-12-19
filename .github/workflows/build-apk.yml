@@ -25,10 +25,11 @@ jobs:
           gradle-version: "8.9"
       - name: Generate Gradle wrapper
         run: gradle wrapper --gradle-version 8.9
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          accept-android-sdk-licenses: true
+      - name: Verify Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          test -d "$ANDROID_HOME"
+          ls "$ANDROID_HOME"
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
       - name: Upload APK
