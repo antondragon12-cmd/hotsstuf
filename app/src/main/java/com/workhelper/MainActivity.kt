@@ -44,6 +44,49 @@ import java.util.Locale
 
 private const val HOURLY_RATE = 900.0
 
+private val marineMaterialCatalog = listOf(
+    "Минеральная вата (плита)", "Минеральная вата (мат)", "Мат прошивной судовой",
+    "Мат ламельный судовой", "Цилиндр минераловатный", "Полуцилиндр минераловатный",
+    "Стекловата (мат)", "Базальтовая плита", "Противопожарная плита",
+    "Фольга алюминиевая", "Фольга армированная алюминиевая", "Стеклоткань",
+    "Фольгированная стеклоткань", "Фольматкань", "Стеклохолст",
+    "Сетка металлическая оцинкованная", "Сетка нержавеющая", "Проволока вязальная",
+    "Шпилька приварная", "Шайба прижимная", "Шайба пружинная",
+    "Лента алюминиевая", "Лента стеклотканевая", "Клей для изоляции",
+    "Герметик огнестойкий", "Бандажная лента", "Облицовочный лист алюминиевый",
+    "Кожух защитный", "Пароизоляционный материал", "Уплотнительный материал",
+    "Нож для минеральной ваты", "Полотно / ножовка"
+)
+private val marineWorkCatalog = listOf(
+    "Монтаж теплоизоляции", "Монтаж звукоизоляции", "Монтаж противопожарной изоляции",
+    "Изоляция переборок", "Изоляция палубы", "Изоляция потолка",
+    "Изоляция трубопровода", "Изоляция воздуховода", "Изоляция оборудования",
+    "Раскрой минеральной ваты", "Раскрой цилиндров", "Монтаж шпилек и шайб",
+    "Установка сетки", "Обшивка фольгой / стеклотканью", "Проклейка швов",
+    "Герметизация стыков", "Демонтаж изоляции", "Ремонт изоляции", "Подготовка поверхности"
+)
+
+@Composable
+private fun CatalogPicker(label: String, value: String, options: List<String>, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box {
+            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (value.isBlank()) "Выбрать из списка" else value, modifier = Modifier.weight(1f), maxLines = 2)
+                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                options.forEach { option ->
+                    DropdownMenuItem(text = { Text(option) }, onClick = { onSelect(option); expanded = false })
+                }
+                DropdownMenuItem(text = { Text("Ввести вручную…") }, onClick = { onSelect(""); expanded = false })
+            }
+        }
+    }
+}
+
+
 data class Entry(val type: String, val title: String, val detail: String, val date: String)
 data class Shift(val date: String, val hours: Double, val note: String, val rate: Double = HOURLY_RATE)
 data class Payment(val date: String, val amount: Double, val note: String)
@@ -911,7 +954,10 @@ fun WorkHelperApp() {
             onDismissRequest={showStockDialog=false;editingStockIndex=-1},
             title={Text(if(editingStockIndex>=0) "Изменить материал" else "Новый материал")},
             text={Column(Modifier.fillMaxWidth().heightIn(max=420.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value=stockName,onValueChange={stockName=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Наименование")})
+                CatalogPicker("Материал / изделие", stockName, marineMaterialCatalog) { stockName = it }
+                if (stockName.isBlank() || stockName !in marineMaterialCatalog) {
+                    OutlinedTextField(value=stockName,onValueChange={stockName=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Своё наименование")})
+                }
                 OutlinedTextField(value=stockQuantity,onValueChange={stockQuantity=it.replace(',','.')},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Текущий остаток")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
                 Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) { listOf("шт.","кг","м","м²","рулон","упак.").forEach { u -> FilterChip(selected=stockUnit==u,onClick={stockUnit=u},label={Text(u)}) } }
                 OutlinedTextField(value=stockMinimum,onValueChange={stockMinimum=it.replace(',','.')},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Минимальный остаток")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
@@ -934,8 +980,14 @@ fun WorkHelperApp() {
                 Column(Modifier.fillMaxWidth().heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     DatePickerButton("Дата", workDate) { workDate=it }
                     OutlinedTextField(value=workVessel,onValueChange={workVessel=it},modifier=Modifier.fillMaxWidth(),label={Text("Судно / помещение")},singleLine=true)
-                    OutlinedTextField(value=workType,onValueChange={workType=it},modifier=Modifier.fillMaxWidth(),label={Text("Вид работ")},singleLine=true)
-                    OutlinedTextField(value=workMaterial,onValueChange={workMaterial=it},modifier=Modifier.fillMaxWidth(),label={Text("Материал")},singleLine=true)
+                    CatalogPicker("Вид работ", workType, marineWorkCatalog) { workType = it }
+                    if (workType.isBlank() || workType !in marineWorkCatalog) {
+                        OutlinedTextField(value=workType,onValueChange={workType=it},modifier=Modifier.fillMaxWidth(),label={Text("Свой вид работ")},singleLine=true)
+                    }
+                    CatalogPicker("Материал", workMaterial, marineMaterialCatalog) { workMaterial = it }
+                    if (workMaterial.isBlank() || workMaterial !in marineMaterialCatalog) {
+                        OutlinedTextField(value=workMaterial,onValueChange={workMaterial=it},modifier=Modifier.fillMaxWidth(),label={Text("Свой материал")},singleLine=true)
+                    }
                     OutlinedTextField(value=workQuantity,onValueChange={workQuantity=it.replace(',', '.')},modifier=Modifier.fillMaxWidth(),label={Text("Объём")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
                     Text("Единица измерения")
                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
