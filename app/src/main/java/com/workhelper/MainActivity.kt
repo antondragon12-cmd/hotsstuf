@@ -294,30 +294,57 @@ fun WorkHelperApp() {
                         val balance = earnedAll - paidAll
                         val weekEarned = shifts.filter { isInCurrentWeek(it.date) }.sumOf { it.hours * it.rate }
                         val monthEarned = shifts.filter { isInCurrentMonth(it.date) }.sumOf { it.hours * it.rate }
-                        Text("Табель рабочего времени", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
-                        Spacer(Modifier.height(10.dp))
-                        Card(shape=RoundedCornerShape(18.dp)) {
-                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                                Text("Твоя ставка", style=MaterialTheme.typography.labelMedium, color=MaterialTheme.colorScheme.secondary)
-                                Row(verticalAlignment=Alignment.CenterVertically) {
-                                    Text("${money(hourlyRate)} / час", modifier=Modifier.weight(1f), style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
-                                    TextButton(onClick={ rateInput=hourlyRate.toString(); showRateDialog=true }) { Text("Изменить") }
+                        Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                            Row(verticalAlignment=Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                                    Text("УЧЁТ РАБОЧЕГО ВРЕМЕНИ", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.secondary, fontWeight=FontWeight.Bold, letterSpacing=androidx.compose.ui.unit.TextUnit(1.1f, androidx.compose.ui.unit.TextUnitType.Sp))
+                                    Text("Табель", style=MaterialTheme.typography.headlineMedium, fontWeight=FontWeight.ExtraBold)
+                                    Text("Смены, выплаты и заработок", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                HorizontalDivider()
-                                SummaryLine("Заработано всего", money(earnedAll))
-                                SummaryLine("Получено выплат", money(paidAll))
-                                SummaryLine(if(balance>=0) "Осталось получить" else "Переплата", money(kotlin.math.abs(balance)), true)
+                                Surface(shape=RoundedCornerShape(16.dp), color=androidx.compose.ui.graphics.Color(0xFF12394A)) {
+                                    Box(Modifier.size(48.dp), contentAlignment=Alignment.Center) {
+                                        Icon(Icons.Default.CalendarMonth, null, tint=MaterialTheme.colorScheme.secondary, modifier=Modifier.size(25.dp))
+                                    }
+                                }
                             }
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            StatCard("За неделю", money(weekEarned), Modifier.weight(1f))
-                            StatCard("За месяц", money(monthEarned), Modifier.weight(1f))
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            Button(onClick={shiftDate=today(); shiftHours=""; shiftNote=""; showShiftDialog=true}, modifier=Modifier.weight(1f)) { Text("Добавить смену") }
-                            OutlinedButton(onClick={paymentDate=today(); paymentAmount=""; paymentNote=""; showPaymentDialog=true}, modifier=Modifier.weight(1f)) { Text("Записать выплату") }
+                            Card(shape=RoundedCornerShape(24.dp), colors=CardDefaults.cardColors(containerColor=androidx.compose.ui.graphics.Color.Transparent)) {
+                                Box(Modifier.fillMaxWidth().background(
+                                    Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF155064), androidx.compose.ui.graphics.Color(0xFF0D3045), androidx.compose.ui.graphics.Color(0xFF172B4A))),
+                                    RoundedCornerShape(24.dp)
+                                )) {
+                                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                                        Row(verticalAlignment=Alignment.CenterVertically) {
+                                            Text("ОСТАТОК К ПОЛУЧЕНИЮ", Modifier.weight(1f), style=MaterialTheme.typography.labelSmall, color=androidx.compose.ui.graphics.Color(0xFFB6D7DE), fontWeight=FontWeight.Bold, letterSpacing=androidx.compose.ui.unit.TextUnit(1f, androidx.compose.ui.unit.TextUnitType.Sp))
+                                            Icon(Icons.Default.AccountBalanceWallet, null, tint=seaTeal)
+                                        }
+                                        Text(money(kotlin.math.abs(balance)), style=MaterialTheme.typography.headlineLarge, fontWeight=FontWeight.ExtraBold, color=androidx.compose.ui.graphics.Color(0xFFF2FCFF))
+                                        Text(if(balance>=0) "Начислено ${money(earnedAll)}  ·  Выплачено ${money(paidAll)}" else "Выплачено больше начисленного", style=MaterialTheme.typography.bodySmall, color=androidx.compose.ui.graphics.Color(0xFFB6D7DE))
+                                        HorizontalDivider(color=androidx.compose.ui.graphics.Color(0x447DDCE0))
+                                        Row(verticalAlignment=Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text("ТВОЯ СТАВКА", style=MaterialTheme.typography.labelSmall, color=androidx.compose.ui.graphics.Color(0xFFB6D7DE))
+                                                Text("${money(hourlyRate)} / час", style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.Bold, color=androidx.compose.ui.graphics.Color(0xFFF2FCFF))
+                                            }
+                                            TextButton(onClick={ rateInput=hourlyRate.toString(); showRateDialog=true }) {
+                                                Icon(Icons.Default.Edit, null, tint=seaTeal)
+                                                Text("Изменить", color=seaTeal)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                StatCard("За неделю", money(weekEarned), Modifier.weight(1f))
+                                StatCard("За месяц", money(monthEarned), Modifier.weight(1f))
+                            }
+                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Button(onClick={shiftDate=today(); shiftHours=""; shiftNote=""; showShiftDialog=true}, modifier=Modifier.weight(1f), shape=RoundedCornerShape(14.dp)) {
+                                    Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Новая смена")
+                                }
+                                OutlinedButton(onClick={paymentDate=today(); paymentAmount=""; paymentNote=""; showPaymentDialog=true}, modifier=Modifier.weight(1f), shape=RoundedCornerShape(14.dp)) {
+                                    Icon(Icons.Default.Payments, null); Spacer(Modifier.width(6.dp)); Text("Выплата")
+                                }
+                            }
                         }
                         Spacer(Modifier.height(14.dp))
                         Row(verticalAlignment=Alignment.CenterVertically) {
