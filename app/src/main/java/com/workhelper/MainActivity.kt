@@ -91,6 +91,15 @@ fun WorkHelperApp() {
     var showShiftCalendar by remember { mutableStateOf(true) }
     var calendarMonth by remember { mutableStateOf(today()) }
     var selectedCalendarDate by remember { mutableStateOf(today()) }
+    var cycleEnabled by remember { mutableStateOf(prefs.getBoolean("cycle_enabled", false)) }
+    var cycleWorkDays by remember { mutableIntStateOf(prefs.getInt("cycle_work_days", 15)) }
+    var cycleRestDays by remember { mutableIntStateOf(prefs.getInt("cycle_rest_days", 15)) }
+    var cycleStartDate by remember { mutableStateOf(prefs.getString("cycle_start_date", today()) ?: today()) }
+    var showCycleDialog by remember { mutableStateOf(false) }
+    var cycleEnabledInput by remember { mutableStateOf(cycleEnabled) }
+    var cycleWorkInput by remember { mutableStateOf(cycleWorkDays.toString()) }
+    var cycleRestInput by remember { mutableStateOf(cycleRestDays.toString()) }
+    var cycleStartInput by remember { mutableStateOf(cycleStartDate) }
     var paymentDate by remember { mutableStateOf(today()) }
     var paymentAmount by remember { mutableStateOf("") }
     var paymentNote by remember { mutableStateOf("") }
@@ -275,6 +284,18 @@ fun WorkHelperApp() {
                         }
                         Spacer(Modifier.height(14.dp))
                         Row(verticalAlignment=Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("График вахты", style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.SemiBold)
+                                Text(if(cycleEnabled) "Цикл: $cycleWorkDays рабочих / $cycleRestDays выходных" else "Автоматический график выключен",
+                                    style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            TextButton(onClick={
+                                cycleEnabledInput=cycleEnabled; cycleWorkInput=cycleWorkDays.toString()
+                                cycleRestInput=cycleRestDays.toString(); cycleStartInput=cycleStartDate
+                                showCycleDialog=true
+                            }) { Icon(Icons.Default.Tune, null); Text("Настроить") }
+                        }
+                        Row(verticalAlignment=Alignment.CenterVertically) {
                             Text("Календарь смен", Modifier.weight(1f), style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.SemiBold)
                             SingleChoiceSegmentedButtonRow {
                                 SegmentedButton(selected=showShiftCalendar,onClick={showShiftCalendar=true},shape=SegmentedButtonDefaults.itemShape(0,2)) { Text("Месяц") }
@@ -288,7 +309,11 @@ fun WorkHelperApp() {
                                 selectedDate=selectedCalendarDate,
                                 onDateSelected={ selectedCalendarDate=it },
                                 onMonthChange={ delta -> calendarMonth=shiftMonth(calendarMonth,delta); selectedCalendarDate=shiftMonth(calendarMonth,delta) },
-                                onToday={ selectedCalendarDate=today(); calendarMonth=today() }
+                                onToday={ selectedCalendarDate=today(); calendarMonth=today() },
+                                cycleEnabled=cycleEnabled,
+                                cycleWorkDays=cycleWorkDays,
+                                cycleRestDays=cycleRestDays,
+                                cycleStartDate=cycleStartDate
                             )
                             val selectedShifts = shifts.withIndex().filter { it.value.date==selectedCalendarDate }.reversed()
                             Card(shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
@@ -301,6 +326,12 @@ fun WorkHelperApp() {
                                         Text("${formatHours(selectedShifts.sumOf { it.value.hours })} ч", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold, color=MaterialTheme.colorScheme.secondary)
                                     }
                                     Text("Начислено: ${money(selectedShifts.sumOf { it.value.hours*it.value.rate })}", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if(cycleEnabled) {
+                                        val planned = isPlannedWorkDay(selectedCalendarDate, cycleStartDate, cycleWorkDays, cycleRestDays)
+                                        Text(if(planned) "По графику: рабочий день" else "По графику: выходной",
+                                            style=MaterialTheme.typography.labelSmall,
+                                            color=if(planned) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                     Button(onClick={shiftDate=selectedCalendarDate; shiftHours=""; shiftNote=""; showShiftDialog=true}, modifier=Modifier.fillMaxWidth()) {
                                         Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Добавить смену на этот день")
                                     }
@@ -582,6 +613,43 @@ fun WorkHelperApp() {
             }) { Text("Удалить") }},
             dismissButton={TextButton(onClick={deletePaymentIndex=-1}) { Text("Отмена") }}
         )
+        if(showCycleDialog) AlertDialog(
+            onDismissRequest={showCycleDialog=false},
+            title={Text("График вахты")},
+            text={
+                Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Автоматически отмечать дни", fontWeight=FontWeight.SemiBold)
+                            Text("Рабочие и выходные по повторяющемуся циклу", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked=cycleEnabledInput,onCheckedChange={cycleEnabledInput=it})
+                    }
+                    OutlinedTextField(value=cycleWorkInput,onValueChange={cycleWorkInput=it.filter(Char::isDigit).take(2)},
+                        label={Text("Рабочих дней подряд")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true)
+                    OutlinedTextField(value=cycleRestInput,onValueChange={cycleRestInput=it.filter(Char::isDigit).take(2)},
+                        label={Text("Выходных дней подряд")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true)
+                    DatePickerButton("Первый день рабочего цикла",cycleStartInput) { cycleStartInput=it }
+                    Text("Примеры: 15/15, 20/10, 30/15. Укажи дату, с которой начинается рабочая часть цикла.",
+                        style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton={TextButton(onClick={
+                val work=cycleWorkInput.toIntOrNull()
+                val rest=cycleRestInput.toIntOrNull()
+                if(work!=null && rest!=null && work in 1..90 && rest in 1..90 && validDate(cycleStartInput)) {
+                    cycleEnabled=cycleEnabledInput
+                    cycleWorkDays=work
+                    cycleRestDays=rest
+                    cycleStartDate=cycleStartInput
+                    prefs.edit().putBoolean("cycle_enabled",cycleEnabled)
+                        .putInt("cycle_work_days",work).putInt("cycle_rest_days",rest)
+                        .putString("cycle_start_date",cycleStartDate).apply()
+                    showCycleDialog=false
+                }
+            }) { Text("Сохранить") }},
+            dismissButton={TextButton(onClick={showCycleDialog=false}) { Text("Отмена") }}
+        )
         if(showShiftDialog) AlertDialog(
             onDismissRequest={showShiftDialog=false; editingShiftIndex=-1}, title={Text(if(editingShiftIndex>=0) "Изменить смену" else "Новая смена")},
             text={
@@ -650,7 +718,11 @@ fun ShiftCalendar(
     selectedDate: String,
     onDateSelected: (String) -> Unit,
     onMonthChange: (Int) -> Unit,
-    onToday: () -> Unit
+    onToday: () -> Unit,
+    cycleEnabled: Boolean,
+    cycleWorkDays: Int,
+    cycleRestDays: Int,
+    cycleStartDate: String
 ) {
     val monthCalendar = Calendar.getInstance().apply {
         time = parseDate(monthDate) ?: Date()
@@ -696,6 +768,7 @@ fun ShiftCalendar(
                             val date = String.format(Locale("ru"), "%02d.%02d.%04d", day, monthCalendar.get(Calendar.MONTH)+1, monthCalendar.get(Calendar.YEAR))
                             val selected = date==selectedDate
                             val worked = hoursByDate[date]
+                            val plannedWork = cycleEnabled && isPlannedWorkDay(date,cycleStartDate,cycleWorkDays,cycleRestDays)
                             val isToday = date==todayDate
                             Surface(
                                 modifier=Modifier.weight(1f).height(48.dp).clickable { onDateSelected(date) },
@@ -707,6 +780,9 @@ fun ShiftCalendar(
                                         color=if(selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
                                     if (worked!=null) {
                                         Text("${formatHours(worked)}ч", style=MaterialTheme.typography.labelSmall,
+                                            color=if(selected) MaterialTheme.colorScheme.onPrimaryContainer else teal, maxLines=1)
+                                    } else if(plannedWork) {
+                                        Text("ПЛАН", style=MaterialTheme.typography.labelSmall,
                                             color=if(selected) MaterialTheme.colorScheme.onPrimaryContainer else teal, maxLines=1)
                                     } else {
                                         Spacer(Modifier.height(3.dp))
@@ -736,11 +812,32 @@ fun ShiftCalendar(
             Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 Surface(Modifier.size(8.dp), shape=RoundedCornerShape(4.dp), color=teal) {}
                 Text("Есть смена", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                if(cycleEnabled) {
+                    Surface(Modifier.size(8.dp),shape=RoundedCornerShape(4.dp),color=teal) {}
+                    Text("План",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick=onToday) { Text("Сегодня") }
             }
         }
     }
+}
+
+fun isPlannedWorkDay(date: String, cycleStartDate: String, workDays: Int, restDays: Int): Boolean {
+    val target = parseDate(date) ?: return false
+    val start = parseDate(cycleStartDate) ?: return false
+    if(workDays<=0 || restDays<=0) return false
+    val utc = java.util.TimeZone.getTimeZone("UTC")
+    fun dayNumber(value: Date): Long {
+        val cal=Calendar.getInstance(utc,Locale.US).apply {
+            time=value
+            set(Calendar.HOUR_OF_DAY,0); set(Calendar.MINUTE,0); set(Calendar.SECOND,0); set(Calendar.MILLISECOND,0)
+        }
+        return cal.timeInMillis / 86400000L
+    }
+    val offset=dayNumber(target)-dayNumber(start)
+    val cycleLength=workDays+restDays
+    return Math.floorMod(offset,cycleLength.toLong()) < workDays
 }
 
 fun shiftMonth(value: String, delta: Int): String {
