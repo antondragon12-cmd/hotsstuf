@@ -460,7 +460,14 @@ fun WorkHelperApp() {
                                 monthDate=calendarMonth,
                                 shifts=shifts,
                                 selectedDate=selectedCalendarDate,
-                                onDateSelected={ selectedCalendarDate=it },
+                                onDateSelected={ date ->
+                                    selectedCalendarDate=date
+                                    shiftDate=date
+                                    shiftHours=""
+                                    shiftNote=""
+                                    editingShiftIndex=-1
+                                    showShiftDialog=true
+                                },
                                 onMonthChange={ delta -> calendarMonth=shiftMonth(calendarMonth,delta); selectedCalendarDate=shiftMonth(calendarMonth,delta) },
                                 onToday={ selectedCalendarDate=today(); calendarMonth=today() },
                                 cycleEnabled=cycleEnabled,
@@ -484,9 +491,6 @@ fun WorkHelperApp() {
                                         Text(if(planned) "По графику: рабочий день" else "По графику: выходной",
                                             style=MaterialTheme.typography.labelSmall,
                                             color=if(planned) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    Button(onClick={shiftDate=selectedCalendarDate; shiftHours=""; shiftNote=""; showShiftDialog=true}, modifier=Modifier.fillMaxWidth()) {
-                                        Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Добавить смену на этот день")
                                     }
                                     if (selectedShifts.isEmpty()) {
                                         Text("На эту дату смен нет.", color=MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.bodySmall)
@@ -1146,6 +1150,16 @@ fun ShiftCalendar(
                     }
                 }
             }
+            Row(Modifier.fillMaxWidth().padding(bottom=2.dp), horizontalArrangement=Arrangement.spacedBy(12.dp), verticalAlignment=Alignment.CenterVertically) {
+                Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.size(7.dp).background(MaterialTheme.colorScheme.tertiary, RoundedCornerShape(4.dp)))
+                    Text("Выходной", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.size(7.dp).background(MaterialTheme.colorScheme.error, RoundedCornerShape(4.dp)))
+                    Text("Праздник РФ", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             cells.chunked(7).forEach { week ->
                 Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                     week.forEach { day ->
@@ -1157,14 +1171,29 @@ fun ShiftCalendar(
                             val worked = hoursByDate[date]
                             val plannedWork = cycleEnabled && isPlannedWorkDay(date,cycleStartDate,cycleWorkDays,cycleRestDays)
                             val isToday = date==todayDate
+                            val dayOfWeek = Calendar.getInstance().apply { time=parseDate(date) ?: Date() }.get(Calendar.DAY_OF_WEEK)
+                            val weekend = dayOfWeek==Calendar.SATURDAY || dayOfWeek==Calendar.SUNDAY
+                            val holiday = isRussianHoliday(date)
+                            val dayColor = when {
+                                selected -> MaterialTheme.colorScheme.onPrimaryContainer
+                                holiday -> MaterialTheme.colorScheme.error
+                                weekend -> MaterialTheme.colorScheme.tertiary
+                                else -> MaterialTheme.colorScheme.onSurface
+                            }
                             Surface(
                                 modifier=Modifier.weight(1f).height(40.dp).clickable { onDateSelected(date) },
                                 shape=RoundedCornerShape(10.dp),
-                                color=when { selected -> MaterialTheme.colorScheme.primaryContainer; isToday -> MaterialTheme.colorScheme.surfaceVariant; else -> MaterialTheme.colorScheme.surface }
+                                color=when {
+                                    selected -> MaterialTheme.colorScheme.primaryContainer
+                                    holiday -> MaterialTheme.colorScheme.error.copy(alpha=0.10f)
+                                    weekend -> MaterialTheme.colorScheme.tertiary.copy(alpha=0.08f)
+                                    isToday -> MaterialTheme.colorScheme.surfaceVariant
+                                    else -> MaterialTheme.colorScheme.surface
+                                }
                             ) {
                                 Column(horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.Center) {
-                                    Text(day.toString(), fontWeight=if(selected || isToday) FontWeight.Bold else FontWeight.Medium,
-                                        color=if(selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
+                                    Text(day.toString(), fontWeight=if(selected || isToday || holiday) FontWeight.Bold else FontWeight.Medium,
+                                        color=dayColor)
                                     if (worked!=null) {
                                         Text("${formatHours(worked)}ч", style=MaterialTheme.typography.labelSmall,
                                             color=if(selected) MaterialTheme.colorScheme.onPrimaryContainer else teal, maxLines=1)
@@ -1455,6 +1484,22 @@ fun today():String=SimpleDateFormat("dd.MM.yyyy",Locale("ru")).format(Date())
 fun money(value:Double):String=String.format(Locale("ru"),"%,.0f ₽",value).replace(',',' ')
 fun formatHours(value:Double):String=if(value%1.0==0.0) value.toInt().toString() else String.format(Locale("ru"),"%.2f",value)
 fun validDate(value:String):Boolean=runCatching { val f=SimpleDateFormat("dd.MM.yyyy",Locale("ru")); f.isLenient=false; f.parse(value)!=null }.getOrDefault(false)
+
+fun isRussianHoliday(value: String): Boolean {
+    val date = parseDate(value) ?: return false
+    val calendar = Calendar.getInstance().apply { time=date }
+    val month = calendar.get(Calendar.MONTH) + 1
+    val day = calendar.get(Calendar.DAY_OF_MONTH)
+    return when (month) {
+        1 -> day in 1..8
+        2 -> day == 23
+        3 -> day == 8
+        5 -> day == 1 || day == 9
+        6 -> day == 12
+        11 -> day == 4
+        else -> false
+    }
+}
 fun parseDate(value:String):Date?=runCatching { val f=SimpleDateFormat("dd.MM.yyyy",Locale("ru")); f.isLenient=false; f.parse(value) }.getOrNull()
 
 fun isWorkRecordInPeriod(value: String, period: String): Boolean {
