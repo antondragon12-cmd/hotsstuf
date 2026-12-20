@@ -16,6 +16,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -166,7 +167,7 @@ private fun ShipLoadingOverlay() {
                         cubicTo(size.width * .7f, waterY - 12f + waveShift, size.width * .82f, waterY + 10f + waveShift, size.width, waterY - 2f + waveShift)
                     }
                     drawPath(wave, androidx.compose.ui.graphics.Color(0xFF35C6C8), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                    drawLine(androidx.compose.ui.graphics.Color(0x6658B8E8), androidx.compose.ui.geometry.Offset(18.dp.toPx(), waterY + 17.dp.toPx()), androidx.compose.ui.Offset(202.dp.toPx(), waterY + 17.dp.toPx()), strokeWidth = 1.5.dp.toPx())
+                    drawLine(androidx.compose.ui.graphics.Color(0x6658B8E8), androidx.compose.ui.geometry.Offset(18.dp.toPx(), waterY + 17.dp.toPx()), Offset(202.dp.toPx(), waterY + 17.dp.toPx()), strokeWidth = 1.5.dp.toPx())
                 }
                 androidx.compose.foundation.Canvas(Modifier.width(116.dp).height(92.dp).offset(y = bobbing.dp).rotate(rocking)) {
                     val hull = androidx.compose.ui.graphics.Path().apply {
@@ -177,7 +178,7 @@ private fun ShipLoadingOverlay() {
                         close()
                     }
                     drawPath(hull, androidx.compose.ui.graphics.Color(0xFF35C6C8))
-                    drawLine(androidx.compose.ui.graphics.Color(0xFFEAF7FA), androidx.compose.ui.Offset(size.width * .5f, size.height * .12f), androidx.compose.ui.Offset(size.width * .5f, size.height * .59f), strokeWidth = 2.5.dp.toPx())
+                    drawLine(androidx.compose.ui.graphics.Color(0xFFEAF7FA), Offset(size.width * .5f, size.height * .12f), Offset(size.width * .5f, size.height * .59f), strokeWidth = 2.5.dp.toPx())
                     val sail = androidx.compose.ui.graphics.Path().apply {
                         moveTo(size.width * .46f, size.height * .17f)
                         lineTo(size.width * .17f, size.height * .52f)
