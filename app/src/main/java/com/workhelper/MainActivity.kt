@@ -224,6 +224,8 @@ fun WorkHelperApp() {
     var workSearch by remember { mutableStateOf("") }
     var workPeriod by remember { mutableStateOf("Все") }
     var workUnitFilter by remember { mutableStateOf("Все единицы") }
+    var showDailyReportDialog by remember { mutableStateOf(false) }
+    var dailyReportDate by remember { mutableStateOf(today()) }
     var hourlyRate by remember { mutableDoubleStateOf(prefs.getFloat("hourly_rate", HOURLY_RATE.toFloat()).toDouble()) }
     var rateInput by remember { mutableStateOf(hourlyRate.toString()) }
     var showRateDialog by remember { mutableStateOf(false) }
@@ -750,6 +752,15 @@ fun WorkHelperApp() {
                                     }) { Icon(Icons.Default.Add, null); Text("Запись") }
                                 }
                             }
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick={dailyReportDate=today(); showDailyReportDialog=true},
+                                modifier=Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.Description, null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Сформировать отчёт за день")
+                            }
                             Spacer(Modifier.height(10.dp))
                             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                 StatCard("Записей", filteredWork.size.toString(), Modifier.weight(1f))
@@ -1083,6 +1094,23 @@ fun WorkHelperApp() {
                 }
             }) { Text("Сохранить") }},
             dismissButton={TextButton(onClick={showStockDialog=false;editingStockIndex=-1}) { Text("Отмена") }}
+        )
+        if (showDailyReportDialog) AlertDialog(
+            onDismissRequest={showDailyReportDialog=false},
+            title={Text("Рабочий отчёт за день")},
+            text={
+                Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Text("Выбери дату. Отчёт соберёт смены и записи о выполненных работах за этот день.")
+                    DatePickerButton("Дата отчёта", dailyReportDate) { dailyReportDate=it }
+                }
+            },
+            confirmButton={TextButton(onClick={
+                if(validDate(dailyReportDate)) {
+                    shareDailyWorkReport(context,dailyReportDate,shifts,workRecords)
+                    showDailyReportDialog=false
+                }
+            }) { Text("Сформировать") }},
+            dismissButton={TextButton(onClick={showDailyReportDialog=false}) { Text("Отмена") }}
         )
         if (showWorkDialog) AlertDialog(
             onDismissRequest={showWorkDialog=false; editingWorkIndex=-1},
@@ -1713,6 +1741,66 @@ fun loadPayments(raw:String):List<Payment> = runCatching {
 
 
 private fun xmlEscape(value: String): String = value.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&apos;")
+
+private fun shareDailyWorkReport(
+    context: android.content.Context,
+    date: String,
+    shifts: List<Shift>,
+    works: List<WorkRecord>
+) {
+    val dayShifts = shifts.filter { it.date == date }
+    val dayWorks = works.filter { it.date == date }
+    val totalShiftHours = dayShifts.sumOf { it.hours }
+    val totalWorkHours = dayWorks.sumOf { it.hours }
+    val earned = dayShifts.sumOf { it.hours * it.rate }
+    val materialTotals = dayWorks
+        .filter { it.material.isNotBlank() }
+        .groupBy { it.material.trim() to it.unit }
+        .mapValues { (_, records) -> records.sumOf { it.quantity } }
+        .toList()
+        .sortedBy { it.first.first.lowercase(Locale("ru")) }
+
+    val report = buildString {
+        appendLine("РАБОЧИЙ ОТЧЁТ")
+        appendLine("Дата: $date")
+        appendLine("Сформировано в приложении WorkHelper")
+        appendLine()
+        appendLine("1. УЧЁТ РАБОЧЕГО ВРЕМЕНИ")
+        if (dayShifts.isEmpty()) appendLine("Смен за этот день нет.")
+        else dayShifts.forEachIndexed { index, shift ->
+            appendLine("\${index + 1}. \${formatHours(shift.hours)} ч · ставка \${money(shift.rate)}/ч · начислено \${money(shift.hours * shift.rate)}")
+            if (shift.note.isNotBlank()) appendLine("   Примечание: \${shift.note}")
+        }
+        appendLine("Итого по сменам: \${formatHours(totalShiftHours)} ч · \${money(earned)}")
+        appendLine()
+        appendLine("2. ВЫПОЛНЕННЫЕ РАБОТЫ")
+        if (dayWorks.isEmpty()) appendLine("Записей о работах за этот день нет.")
+        else dayWorks.forEachIndexed { index, work ->
+            appendLine("\${index + 1}. \${work.vessel.ifBlank { "Судно / помещение не указано" }}")
+            appendLine("   Работа: \${work.workType}")
+            appendLine("   Объём: \${formatHours(work.quantity)} \${work.unit}")
+            if (work.material.isNotBlank()) appendLine("   Материал: \${work.material}")
+            if (work.hours > 0) appendLine("   Затрачено: \${formatHours(work.hours)} ч")
+            if (work.note.isNotBlank()) appendLine("   Примечание: \${work.note}")
+        }
+        appendLine("Итого записано работ: \${dayWorks.size} · трудозатраты \${formatHours(totalWorkHours)} ч")
+        appendLine()
+        appendLine("3. МАТЕРИАЛЫ, УКАЗАННЫЕ В ЗАПИСЯХ")
+        if (materialTotals.isEmpty()) appendLine("Материалы не указаны.")
+        else materialTotals.forEach { (key, quantity) ->
+            appendLine("• \${key.first}: \${formatHours(quantity)} \${key.second}")
+        }
+        appendLine()
+        appendLine("Примечание: объёмы материалов собраны из записей о работах. Это не подтверждённое складское списание.")
+    }
+
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, "Рабочий отчёт за $date")
+        putExtra(Intent.EXTRA_TEXT, report)
+    }
+    context.startActivity(Intent.createChooser(send, "Поделиться рабочим отчётом"))
+}
 
 private fun shareExcelReport(context: android.content.Context, shifts: List<Shift>, works: List<WorkRecord>, payments: List<Payment>, stock: List<StockItem>) {
     runCatching {
