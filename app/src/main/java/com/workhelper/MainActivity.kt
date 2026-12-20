@@ -193,14 +193,6 @@ fun WorkHelperApp() {
                         }
                     } },
                     actions = {
-                        IconButton(onClick = {
-                            when(tab) {
-                                1 -> { shiftDate=today(); shiftHours=""; shiftNote=""; editingShiftIndex=-1; showShiftDialog=true }
-                                2 -> { workDate=today(); workVessel=""; workType=""; workMaterial=""; workQuantity=""; workUnit="м²"; workHours=""; workNote=""; editingWorkIndex=-1; showWorkDialog=true }
-                                3 -> { stockName=""; stockQuantity=""; stockUnit="шт."; stockMinimum="0"; stockNote=""; editingStockIndex=-1; showStockDialog=true }
-                                else -> { paymentDate=today(); paymentAmount=""; paymentNote=""; editingPaymentIndex=-1; showPaymentDialog=true }
-                            }
-                        }) { Icon(Icons.Default.Add, "Добавить запись") }
                         IconButton(onClick = { tab = 4 }) { Icon(Icons.Default.Settings, "Настройки") }
                         IconButton(onClick = { assistantText = ""; assistantCommand = null; assistantMessage = "Скажи, что нужно сделать."; assistantOpen = true }) {
                             Icon(Icons.Default.Mic, "Морской помощник")
