@@ -178,7 +178,7 @@ fun WorkHelperApp() {
                 )
             },
             bottomBar = {
-                NavigationBar(containerColor = deepBlue, contentColor = seaTeal) {
+                NavigationBar(modifier = Modifier.height(68.dp), containerColor = deepBlue, contentColor = seaTeal, windowInsets = WindowInsets(0)) {
                     listOf("Главная", "Табель", "Работы", "Склад").forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = tab == index, onClick = { tab = index },
@@ -196,7 +196,7 @@ fun WorkHelperApp() {
                 }) { Icon(Icons.Default.Add, "Добавить запись") }
             }
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).padding(16.dp).then(if(tab==1) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp, vertical = 10.dp).then(if(tab != 2) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
                 when(tab) {
                     0 -> {
                         val earnedAll = shifts.sumOf { it.hours * it.rate }
@@ -206,25 +206,24 @@ fun WorkHelperApp() {
                         val totalHours = shifts.sumOf { it.hours }
                         val monthHours = shifts.filter { isInCurrentMonth(it.date) }.sumOf { it.hours }
 
-                        Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                            Card(shape=RoundedCornerShape(24.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
-                                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                                    Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                                        Text("СУДОВОЙ ЖУРНАЛ", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.secondary, fontWeight=FontWeight.Bold)
-                                        Text("Рабочая панель", style=MaterialTheme.typography.headlineSmall, fontWeight=FontWeight.Bold)
-                                        Text("Твой курс на точный учёт работы и времени", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                            Card(shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                    Surface(shape=RoundedCornerShape(12.dp), color=MaterialTheme.colorScheme.surfaceVariant) {
+                                        Box(Modifier.size(42.dp), contentAlignment=Alignment.Center) { Text("🧭", style=MaterialTheme.typography.titleLarge) }
                                     }
-                                    Box(Modifier.size(76.dp), contentAlignment=Alignment.Center) {
-                                        Surface(modifier=Modifier.fillMaxSize(), shape=RoundedCornerShape(38.dp), color=MaterialTheme.colorScheme.surfaceVariant) {}
-                                        Text("🧭", style=MaterialTheme.typography.displaySmall)
+                                    Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                                        Text("СУДОВОЙ ЖУРНАЛ", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.secondary, fontWeight=FontWeight.Bold)
+                                        Text("Рабочая панель", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
+                                        Text("Время · работы · выплаты", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
                             Text("Финансы", style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.Bold)
                             Card(shape=RoundedCornerShape(20.dp)) {
-                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement=Arrangement.spacedBy(5.dp)) {
                                     Text("Остаток к получению", style=MaterialTheme.typography.labelMedium, color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(money(kotlin.math.abs(balance)), style=MaterialTheme.typography.headlineMedium, fontWeight=FontWeight.Bold, color=MaterialTheme.colorScheme.secondary)
+                                    Text(money(kotlin.math.abs(balance)), style=MaterialTheme.typography.headlineSmall, fontWeight=FontWeight.Bold, color=MaterialTheme.colorScheme.secondary)
                                     Text(if(balance>=0) "Начислено ${money(earnedAll)} · Выплачено ${money(paidAll)}" else "Выплачено больше начисленного", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
@@ -262,10 +261,10 @@ fun WorkHelperApp() {
                         Text("Табель рабочего времени", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
                         Card(shape=RoundedCornerShape(18.dp)) {
-                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement=Arrangement.spacedBy(5.dp)) {
                                 Text("Твоя ставка", style=MaterialTheme.typography.labelMedium, color=MaterialTheme.colorScheme.secondary)
                                 Row(verticalAlignment=Alignment.CenterVertically) {
-                                    Text("${money(hourlyRate)} / час", modifier=Modifier.weight(1f), style=MaterialTheme.typography.headlineMedium, fontWeight=FontWeight.Bold)
+                                    Text("${money(hourlyRate)} / час", modifier=Modifier.weight(1f), style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
                                     TextButton(onClick={ rateInput=hourlyRate.toString(); showRateDialog=true }) { Text("Изменить") }
                                 }
                                 HorizontalDivider()
@@ -476,7 +475,7 @@ fun WorkHelperApp() {
                                         shape=RoundedCornerShape(18.dp),
                                         colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)
                                     ) {
-                                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                        Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement=Arrangement.spacedBy(5.dp)) {
                                             Row(verticalAlignment=Alignment.CenterVertically) {
                                                 Surface(shape=RoundedCornerShape(9.dp), color=MaterialTheme.colorScheme.surfaceVariant) {
                                                     Text("⚓", Modifier.padding(horizontal=9.dp, vertical=6.dp), style=MaterialTheme.typography.titleMedium)
@@ -802,8 +801,8 @@ fun ShiftCalendar(
     val monthHours = monthShifts.sumOf { it.hours }
     val monthEarned = monthShifts.sumOf { it.hours * it.rate }
 
-    Card(shape=RoundedCornerShape(20.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
+    Card(shape=RoundedCornerShape(16.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement=Arrangement.spacedBy(7.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 IconButton(onClick={onMonthChange(-1)}) { Icon(Icons.Default.ChevronLeft, "Предыдущий месяц") }
                 Column(Modifier.weight(1f), horizontalAlignment=Alignment.CenterHorizontally) {
@@ -823,7 +822,7 @@ fun ShiftCalendar(
                 Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                     week.forEach { day ->
                         if (day==0) {
-                            Spacer(Modifier.weight(1f).height(48.dp))
+                            Spacer(Modifier.weight(1f).height(40.dp))
                         } else {
                             val date = String.format(Locale("ru"), "%02d.%02d.%04d", day, monthCalendar.get(Calendar.MONTH)+1, monthCalendar.get(Calendar.YEAR))
                             val selected = date==selectedDate
@@ -831,7 +830,7 @@ fun ShiftCalendar(
                             val plannedWork = cycleEnabled && isPlannedWorkDay(date,cycleStartDate,cycleWorkDays,cycleRestDays)
                             val isToday = date==todayDate
                             Surface(
-                                modifier=Modifier.weight(1f).height(48.dp).clickable { onDateSelected(date) },
+                                modifier=Modifier.weight(1f).height(40.dp).clickable { onDateSelected(date) },
                                 shape=RoundedCornerShape(10.dp),
                                 color=when { selected -> MaterialTheme.colorScheme.primaryContainer; isToday -> MaterialTheme.colorScheme.surfaceVariant; else -> MaterialTheme.colorScheme.surface }
                             ) {
@@ -941,25 +940,25 @@ fun SummaryLine(label:String,value:String,emphasize:Boolean=false) {
 @Composable
 fun StatCard(label:String,value:String,modifier:Modifier=Modifier) {
     Card(modifier,shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.padding(14.dp)) {
-            Text(label,style=MaterialTheme.typography.labelMedium)
-            Text(value,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+        Column(Modifier.padding(horizontal = 11.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
         }
     }
 }
 @Composable
 fun EntryList(entries:List<Entry>) {
-    if(entries.isEmpty()) Box(Modifier.fillMaxWidth().padding(28.dp),contentAlignment=Alignment.Center) {
-        Text("Пока нет записей. Нажми +, чтобы добавить первую.")
-    } else LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        items(entries) { e ->
-            Card(shape=RoundedCornerShape(14.dp)) {
-                Column(Modifier.fillMaxWidth().padding(14.dp)) {
+    if(entries.isEmpty()) Box(Modifier.fillMaxWidth().padding(20.dp),contentAlignment=Alignment.Center) {
+        Text("Пока нет записей. Нажми +, чтобы добавить первую.", color=MaterialTheme.colorScheme.onSurfaceVariant)
+    } else Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        entries.forEach { e ->
+            Card(shape=RoundedCornerShape(12.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal=11.dp, vertical=9.dp), verticalArrangement=Arrangement.spacedBy(3.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically) {
-                        Text(e.title,Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
-                        SuggestionChip(onClick={},label={Text(e.type)})
+                        Text(e.title,Modifier.weight(1f),fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.bodyMedium)
+                        SuggestionChip(onClick={},label={Text(e.type,style=MaterialTheme.typography.labelSmall)})
                     }
-                    if(e.detail.isNotBlank()) Text(e.detail,style=MaterialTheme.typography.bodyMedium)
+                    if(e.detail.isNotBlank()) Text(e.detail,style=MaterialTheme.typography.bodySmall)
                     Text(e.date,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
                 }
             }
