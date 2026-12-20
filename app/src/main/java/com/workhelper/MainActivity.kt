@@ -2,6 +2,9 @@ package com.workhelper
 
 import android.app.DatePickerDialog
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
@@ -534,10 +537,13 @@ fun WorkHelperApp() {
             confirmButton={TextButton(onClick={
                 val h=shiftHours.toDoubleOrNull()
                 if(validDate(shiftDate) && h!=null && h>0 && h<=24) {
+                    val isNewShift = editingShiftIndex < 0
                     val updated=Shift(shiftDate,h,shiftNote.trim(),if(editingShiftIndex>=0) shifts[editingShiftIndex].rate else hourlyRate)
                     shifts=if(editingShiftIndex>=0) shifts.toMutableList().also { it[editingShiftIndex]=updated } else shifts+updated
                     editingShiftIndex=-1
-                    saveShifts(); showShiftDialog=false
+                    saveShifts()
+                    if (isNewShift) playShipHorn()
+                    showShiftDialog=false
                 }
             }) { Text("Сохранить") }},
             dismissButton={TextButton(onClick={showShiftDialog=false; editingShiftIndex=-1}) { Text("Отмена") }}
@@ -636,6 +642,57 @@ fun EntryList(entries:List<Entry>) {
         }
     }
 }
+
+private fun playShipHorn() {
+    Thread {
+        val sampleRate = 44100
+        val durationSeconds = 1.6
+        val count = (sampleRate * durationSeconds).toInt()
+        val samples = ShortArray(count)
+        for (i in 0 until count) {
+            val t = i.toDouble() / sampleRate
+            val fadeIn = (t / 0.12).coerceIn(0.0, 1.0)
+            val fadeOut = ((durationSeconds - t) / 0.28).coerceIn(0.0, 1.0)
+            val envelope = fadeIn * fadeOut
+            val fundamental = kotlin.math.sin(2.0 * Math.PI * 110.0 * t)
+            val secondTone = kotlin.math.sin(2.0 * Math.PI * 146.83 * t)
+            val harmonics = 0.22 * kotlin.math.sin(2.0 * Math.PI * 220.0 * t)
+            val value = (fundamental * 0.42 + secondTone * 0.42 + harmonics) * envelope * 0.72
+            samples[i] = (value * Short.MAX_VALUE).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        var track: AudioTrack? = null
+        try {
+            val minBuffer = AudioTrack.getMinBufferSize(
+                sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT
+            )
+            track = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setSampleRate(sampleRate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .build()
+                )
+                .setBufferSizeInBytes(maxOf(minBuffer, samples.size * 2))
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+            track.write(samples, 0, samples.size)
+            track.play()
+            Thread.sleep((durationSeconds * 1000).toLong() + 150)
+        } catch (_: Exception) {
+        } finally {
+            runCatching { track?.stop() }
+            runCatching { track?.release() }
+        }
+    }.start()
+}
+
 fun today():String=SimpleDateFormat("dd.MM.yyyy",Locale("ru")).format(Date())
 fun money(value:Double):String=String.format(Locale("ru"),"%,.0f ₽",value).replace(',',' ')
 fun formatHours(value:Double):String=if(value%1.0==0.0) value.toInt().toString() else String.format(Locale("ru"),"%.2f",value)
