@@ -179,21 +179,59 @@ fun WorkHelperApp() {
             Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
                 when(tab) {
                     0 -> {
-                        Text("Сегодня", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
-                        Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                            StatCard("Записей", entries.size.toString(), Modifier.weight(1f))
-                            StatCard("Смен", shifts.size.toString(), Modifier.weight(1f))
+                        val earnedAll = shifts.sumOf { it.hours * it.rate }
+                        val paidAll = payments.sumOf { it.amount }
+                        val balance = earnedAll - paidAll
+                        val monthEarned = shifts.filter { isInCurrentMonth(it.date) }.sumOf { it.hours * it.rate }
+                        val totalHours = shifts.sumOf { it.hours }
+                        val monthHours = shifts.filter { isInCurrentMonth(it.date) }.sumOf { it.hours }
+
+                        Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                            Card(shape=RoundedCornerShape(24.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
+                                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                                    Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                        Text("СУДОВОЙ ЖУРНАЛ", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.secondary, fontWeight=FontWeight.Bold)
+                                        Text("Рабочая панель", style=MaterialTheme.typography.headlineSmall, fontWeight=FontWeight.Bold)
+                                        Text("Твой курс на точный учёт работы и времени", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Box(Modifier.size(76.dp), contentAlignment=Alignment.Center) {
+                                        Surface(modifier=Modifier.fillMaxSize(), shape=RoundedCornerShape(38.dp), color=MaterialTheme.colorScheme.surfaceVariant) {}
+                                        Text("🧭", style=MaterialTheme.typography.displaySmall)
+                                    }
+                                }
+                            }
+                            Text("Финансы", style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.Bold)
+                            Card(shape=RoundedCornerShape(20.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                    Text("Остаток к получению", style=MaterialTheme.typography.labelMedium, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(money(kotlin.math.abs(balance)), style=MaterialTheme.typography.headlineMedium, fontWeight=FontWeight.Bold, color=MaterialTheme.colorScheme.secondary)
+                                    Text(if(balance>=0) "Начислено ${money(earnedAll)} · Выплачено ${money(paidAll)}" else "Выплачено больше начисленного", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            Text("Показатели", style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.Bold)
+                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                StatCard("Часов всего", formatHours(totalHours), Modifier.weight(1f))
+                                StatCard("За этот месяц", money(monthEarned), Modifier.weight(1f))
+                            }
+                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                StatCard("Смен", shifts.size.toString(), Modifier.weight(1f))
+                                StatCard("Часов в месяце", formatHours(monthHours), Modifier.weight(1f))
+                            }
+                            Text("Быстрые действия", style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.Bold)
+                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                FilledTonalButton(onClick={tab=1; shiftDate=today(); shiftHours=""; shiftNote=""; showShiftDialog=true}, modifier=Modifier.weight(1f)) {
+                                    Icon(Icons.Default.Schedule, null); Spacer(Modifier.width(6.dp)); Text("Новая смена")
+                                }
+                                FilledTonalButton(onClick={tab=2; workDate=today(); workVessel=""; workType=""; workMaterial=""; workQuantity=""; workUnit="м²"; workHours=""; workNote=""; showWorkDialog=true}, modifier=Modifier.weight(1f)) {
+                                    Icon(Icons.Default.Construction, null); Spacer(Modifier.width(6.dp)); Text("Записать работу")
+                                }
+                            }
+                            Row(verticalAlignment=Alignment.CenterVertically) {
+                                Text("Последние записи", Modifier.weight(1f), style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.Bold)
+                                Text("${entries.size} всего", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            EntryList(entries.takeLast(3).reversed())
                         }
-                        Spacer(Modifier.height(12.dp))
-                        Text("Быстрые действия", style=MaterialTheme.typography.titleMedium)
-                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            FilledTonalButton(onClick={tab=1; shiftDate=today(); shiftHours=""; shiftNote=""; showShiftDialog=true}) { Text("Добавить смену") }
-                            FilledTonalButton(onClick={kind="Работа"; title=""; detail=""; entryDate=today(); showAdd=true}) { Text("Записать работу") }
-                        }
-                        Spacer(Modifier.height(18.dp))
-                        Text("Последние записи", style=MaterialTheme.typography.titleMedium)
-                        EntryList(entries.takeLast(5).reversed())
                     }
                     1 -> {
                         val earnedAll = shifts.sumOf { it.hours * it.rate }
