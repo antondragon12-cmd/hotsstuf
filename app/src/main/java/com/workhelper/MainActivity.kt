@@ -15,6 +15,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
@@ -115,7 +122,80 @@ data class StockItem(val name: String, val quantity: Double, val unit: String, v
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { WorkHelperApp() }
+        setContent {
+            var showLoading by remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(1900)
+                showLoading = false
+            }
+            Box(Modifier.fillMaxSize()) {
+                WorkHelperApp()
+                if (showLoading) ShipLoadingOverlay()
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShipLoadingOverlay() {
+    val transition = rememberInfiniteTransition(label = "ship_loading")
+    val rocking by transition.animateFloat(
+        initialValue = -5f, targetValue = 5f,
+        animationSpec = infiniteRepeatable(tween(950, easing = androidx.compose.animation.core.EaseInOutSine), RepeatMode.Reverse),
+        label = "ship_rock"
+    )
+    val bobbing by transition.animateFloat(
+        initialValue = -4f, targetValue = 4f,
+        animationSpec = infiniteRepeatable(tween(1250, easing = androidx.compose.animation.core.EaseInOutSine), RepeatMode.Reverse),
+        label = "ship_bob"
+    )
+    val waveShift by transition.animateFloat(
+        initialValue = -12f, targetValue = 12f,
+        animationSpec = infiniteRepeatable(tween(1500, easing = androidx.compose.animation.core.EaseInOutSine), RepeatMode.Reverse),
+        label = "wave_shift"
+    )
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF061725)), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.width(220.dp).height(116.dp), contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    val waterY = size.height * 0.72f
+                    val wave = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(0f, waterY + waveShift)
+                        cubicTo(size.width * .22f, waterY - 13f + waveShift, size.width * .34f, waterY + 13f + waveShift, size.width * .52f, waterY + waveShift)
+                        cubicTo(size.width * .7f, waterY - 12f + waveShift, size.width * .82f, waterY + 10f + waveShift, size.width, waterY - 2f + waveShift)
+                    }
+                    drawPath(wave, androidx.compose.ui.graphics.Color(0xFF35C6C8), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    drawLine(androidx.compose.ui.graphics.Color(0x6658B8E8), androidx.compose.ui.Offset(18.dp.toPx(), waterY + 17.dp.toPx()), androidx.compose.ui.Offset(202.dp.toPx(), waterY + 17.dp.toPx()), strokeWidth = 1.5.dp.toPx())
+                }
+                androidx.compose.foundation.Canvas(Modifier.width(116.dp).height(92.dp).offset(y = bobbing.dp).rotate(rocking)) {
+                    val hull = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(size.width * .08f, size.height * .57f)
+                        lineTo(size.width * .91f, size.height * .57f)
+                        lineTo(size.width * .75f, size.height * .79f)
+                        quadraticTo(size.width * .5f, size.height * .9f, size.width * .25f, size.height * .79f)
+                        close()
+                    }
+                    drawPath(hull, androidx.compose.ui.graphics.Color(0xFF35C6C8))
+                    drawLine(androidx.compose.ui.graphics.Color(0xFFEAF7FA), androidx.compose.ui.Offset(size.width * .5f, size.height * .12f), androidx.compose.ui.Offset(size.width * .5f, size.height * .59f), strokeWidth = 2.5.dp.toPx())
+                    val sail = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(size.width * .46f, size.height * .17f)
+                        lineTo(size.width * .17f, size.height * .52f)
+                        lineTo(size.width * .46f, size.height * .52f)
+                        close()
+                    }
+                    drawPath(sail, androidx.compose.ui.graphics.Color(0xFFEAF7FA))
+                    val secondSail = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(size.width * .54f, size.height * .23f)
+                        lineTo(size.width * .82f, size.height * .52f)
+                        lineTo(size.width * .54f, size.height * .52f)
+                        close()
+                    }
+                    drawPath(secondSail, androidx.compose.ui.graphics.Color(0xFF79DCE0))
+                }
+            }
+            Text("WORKHELPER", color = androidx.compose.ui.graphics.Color(0xFFEAF7FA), fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Text("Поднимаем паруса…", color = androidx.compose.ui.graphics.Color(0xFF8FAFC0), style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 
