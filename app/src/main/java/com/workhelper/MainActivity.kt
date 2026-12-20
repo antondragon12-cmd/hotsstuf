@@ -15,6 +15,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -165,7 +166,7 @@ private fun ShipLoadingOverlay() {
                         cubicTo(size.width * .7f, waterY - 12f + waveShift, size.width * .82f, waterY + 10f + waveShift, size.width, waterY - 2f + waveShift)
                     }
                     drawPath(wave, androidx.compose.ui.graphics.Color(0xFF35C6C8), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                    drawLine(androidx.compose.ui.graphics.Color(0x6658B8E8), androidx.compose.ui.Offset(18.dp.toPx(), waterY + 17.dp.toPx()), androidx.compose.ui.Offset(202.dp.toPx(), waterY + 17.dp.toPx()), strokeWidth = 1.5.dp.toPx())
+                    drawLine(androidx.compose.ui.graphics.Color(0x6658B8E8), androidx.compose.ui.geometry.Offset(18.dp.toPx(), waterY + 17.dp.toPx()), androidx.compose.ui.Offset(202.dp.toPx(), waterY + 17.dp.toPx()), strokeWidth = 1.5.dp.toPx())
                 }
                 androidx.compose.foundation.Canvas(Modifier.width(116.dp).height(92.dp).offset(y = bobbing.dp).rotate(rocking)) {
                     val hull = androidx.compose.ui.graphics.Path().apply {
