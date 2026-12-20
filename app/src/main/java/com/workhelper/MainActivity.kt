@@ -57,6 +57,24 @@ private val marineMaterialCatalog = listOf(
     "Кожух защитный", "Пароизоляционный материал", "Уплотнительный материал",
     "Нож для минеральной ваты", "Полотно / ножовка"
 )
+private fun defaultWorkUnit(material: String): String = when {
+    material.contains("цилиндр", true) || material.contains("полуцилиндр", true) -> "пог. м"
+    material.contains("шпильк", true) || material.contains("шайб", true) ||
+        material.contains("нож", true) || material.contains("полотно", true) ||
+        material.contains("проволок", true) -> "шт."
+    else -> "м²"
+}
+
+private fun defaultStockUnit(material: String): String = when {
+    material.contains("цилиндр", true) || material.contains("полуцилиндр", true) ||
+        material.contains("проволок", true) || material.contains("бандажная лента", true) -> "м"
+    material.contains("шпильк", true) || material.contains("шайб", true) ||
+        material.contains("нож", true) || material.contains("полотно", true) -> "шт."
+    material.contains("клей", true) || material.contains("герметик", true) -> "кг"
+    material.contains("лента", true) -> "рулон"
+    else -> "м²"
+}
+
 private val marineWorkCatalog = listOf(
     "Монтаж теплоизоляции", "Монтаж звукоизоляции", "Монтаж противопожарной изоляции",
     "Изоляция переборок", "Изоляция палубы", "Изоляция потолка",
@@ -954,7 +972,7 @@ fun WorkHelperApp() {
             onDismissRequest={showStockDialog=false;editingStockIndex=-1},
             title={Text(if(editingStockIndex>=0) "Изменить материал" else "Новый материал")},
             text={Column(Modifier.fillMaxWidth().heightIn(max=420.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                CatalogPicker("Материал / изделие", stockName, marineMaterialCatalog) { stockName = it }
+                CatalogPicker("Материал / изделие", stockName, marineMaterialCatalog) { selected -> stockName = selected; if (selected.isNotBlank()) stockUnit = defaultStockUnit(selected) }
                 if (stockName.isBlank() || stockName !in marineMaterialCatalog) {
                     OutlinedTextField(value=stockName,onValueChange={stockName=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Своё наименование")})
                 }
@@ -984,7 +1002,7 @@ fun WorkHelperApp() {
                     if (workType.isBlank() || workType !in marineWorkCatalog) {
                         OutlinedTextField(value=workType,onValueChange={workType=it},modifier=Modifier.fillMaxWidth(),label={Text("Свой вид работ")},singleLine=true)
                     }
-                    CatalogPicker("Материал", workMaterial, marineMaterialCatalog) { workMaterial = it }
+                    CatalogPicker("Материал", workMaterial, marineMaterialCatalog) { selected -> workMaterial = selected; if (selected.isNotBlank()) workUnit = defaultWorkUnit(selected) }
                     if (workMaterial.isBlank() || workMaterial !in marineMaterialCatalog) {
                         OutlinedTextField(value=workMaterial,onValueChange={workMaterial=it},modifier=Modifier.fillMaxWidth(),label={Text("Свой материал")},singleLine=true)
                     }
