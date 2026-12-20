@@ -189,7 +189,7 @@ fun WorkHelperApp() {
             topBar = {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = deepBlue,
+                        containerColor = androidx.compose.ui.graphics.Color(0xFF0A2132),
                         titleContentColor = androidx.compose.ui.graphics.Color(0xFFEAF7FA),
                         actionIconContentColor = seaTeal
                     ),
@@ -209,7 +209,7 @@ fun WorkHelperApp() {
                 )
             },
             bottomBar = {
-                NavigationBar(modifier = Modifier.height(68.dp), containerColor = androidx.compose.ui.graphics.Color(0xFF091F30), contentColor = seaTeal, windowInsets = WindowInsets(0)) {
+                NavigationBar(modifier = Modifier.height(70.dp), containerColor = androidx.compose.ui.graphics.Color(0xFF081A29), contentColor = seaTeal, windowInsets = WindowInsets(0)) {
                     listOf("Главная", "Табель", "Работы", "Склад").forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = tab == index, onClick = { tab = index },
@@ -221,7 +221,7 @@ fun WorkHelperApp() {
                 }
             },
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 14.dp, vertical = 10.dp).then(if(tab != 2) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+            Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(seaNavy, androidx.compose.ui.graphics.Color(0xFF0A2233), seaNavy))).padding(padding).padding(horizontal = 14.dp, vertical = 10.dp).then(if(tab != 2) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
                 when(tab) {
                     0 -> {
                         val earnedAll = shifts.sumOf { it.hours * it.rate }
@@ -1136,11 +1136,35 @@ fun SummaryLine(label:String,value:String,emphasize:Boolean=false) {
 }
 @Composable
 fun StatCard(label:String,value:String,modifier:Modifier=Modifier) {
-    Card(modifier,shape=RoundedCornerShape(20.dp), colors=CardDefaults.cardColors(containerColor=androidx.compose.ui.graphics.Color(0xFF102F43)), elevation=CardDefaults.cardElevation(defaultElevation=2.dp)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(label,style=MaterialTheme.typography.labelSmall,color=androidx.compose.ui.graphics.Color(0xFF9DB9C8))
-            Text(value,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,color=androidx.compose.ui.graphics.Color(0xFFEAF7FA), maxLines=1)
-            Box(Modifier.width(28.dp).height(3.dp).background(androidx.compose.ui.graphics.Color(0xFF35C6C8), RoundedCornerShape(2.dp)))
+    Card(
+        modifier,
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+    ) {
+        Column(
+            Modifier.fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            androidx.compose.ui.graphics.Color(0xFF15364B),
+                            androidx.compose.ui.graphics.Color(0xFF102A3D),
+                            androidx.compose.ui.graphics.Color(0xFF0D2436)
+                        )
+                    )
+                )
+                .padding(horizontal = 15.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color(0xFFA9C2D1), letterSpacing = 0.35.sp)
+            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color(0xFFF0FAFF), maxLines = 1)
+            Box(
+                Modifier.width(34.dp).height(3.dp)
+                    .background(
+                        Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.Color(0xFF35C6C8), androidx.compose.ui.graphics.Color(0xFF58B8E8))),
+                        RoundedCornerShape(2.dp)
+                    )
+            )
         }
     }
 }
