@@ -116,18 +116,36 @@ fun WorkHelperApp() {
         if (!spoken.isNullOrBlank()) { title = spoken; showAdd = true }
     }
 
+    val seaNavy = androidx.compose.ui.graphics.Color(0xFF071B2B)
+    val deepBlue = androidx.compose.ui.graphics.Color(0xFF0B2638)
+    val seaTeal = androidx.compose.ui.graphics.Color(0xFF35C6C8)
+    val steelBlue = androidx.compose.ui.graphics.Color(0xFF8FAFC0)
+
     MaterialTheme(colorScheme = darkColorScheme(
-        primary = androidx.compose.ui.graphics.Color(0xFF8B7CFF),
-        secondary = androidx.compose.ui.graphics.Color(0xFF55D6C2),
-        background = androidx.compose.ui.graphics.Color(0xFF0B0D14),
-        surface = androidx.compose.ui.graphics.Color(0xFF171A26)
+        primary = seaTeal,
+        onPrimary = androidx.compose.ui.graphics.Color(0xFF002B32),
+        secondary = androidx.compose.ui.graphics.Color(0xFF79DCE0),
+        tertiary = androidx.compose.ui.graphics.Color(0xFFB7C9D5),
+        background = seaNavy,
+        surface = deepBlue,
+        surfaceVariant = androidx.compose.ui.graphics.Color(0xFF17384B),
+        onSurfaceVariant = steelBlue
     )) {
         Scaffold(
+            containerColor = seaNavy,
             topBar = {
                 TopAppBar(
-                    title = { Column {
-                        Text("Рабочий помощник", fontWeight = FontWeight.Bold)
-                        Text("Локальный режим · Android", style = MaterialTheme.typography.labelSmall)
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = deepBlue,
+                        titleContentColor = androidx.compose.ui.graphics.Color(0xFFEAF7FA),
+                        actionIconContentColor = seaTeal
+                    ),
+                    title = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("⚓", style = MaterialTheme.typography.headlineMedium)
+                        Column {
+                            Text("Рабочий помощник", fontWeight = FontWeight.Bold)
+                            Text("СУДОВОЙ ЖУРНАЛ · ЛИЧНЫЙ УЧЁТ", style = MaterialTheme.typography.labelSmall, color = steelBlue)
+                        }
                     } },
                     actions = {
                         IconButton(onClick = {
@@ -140,7 +158,7 @@ fun WorkHelperApp() {
                 )
             },
             bottomBar = {
-                NavigationBar {
+                NavigationBar(containerColor = deepBlue, contentColor = seaTeal) {
                     listOf("Главная", "Табель", "Работы", "Склад").forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = tab == index, onClick = { tab = index },
@@ -476,7 +494,7 @@ fun SummaryLine(label:String,value:String,emphasize:Boolean=false) {
 }
 @Composable
 fun StatCard(label:String,value:String,modifier:Modifier=Modifier) {
-    Card(modifier,shape=RoundedCornerShape(18.dp)) {
+    Card(modifier,shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(14.dp)) {
             Text(label,style=MaterialTheme.typography.labelMedium)
             Text(value,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
