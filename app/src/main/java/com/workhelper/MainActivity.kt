@@ -85,6 +85,7 @@ fun WorkHelperApp() {
     var rateInput by remember { mutableStateOf(hourlyRate.toString()) }
     var showRateDialog by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
+    var marineSoundsEnabled by remember { mutableStateOf(prefs.getBoolean("marine_sounds_enabled", true)) }
     var showAdd by remember { mutableStateOf(false) }
     var showShiftDialog by remember { mutableStateOf(false) }
     var showPaymentDialog by remember { mutableStateOf(false) }
@@ -212,7 +213,7 @@ fun WorkHelperApp() {
                 NavigationBar(modifier = Modifier.height(70.dp), containerColor = androidx.compose.ui.graphics.Color(0xFF081A29), contentColor = seaTeal, windowInsets = WindowInsets(0)) {
                     listOf("Главная", "Табель", "Работы", "Склад").forEachIndexed { index, label ->
                         NavigationBarItem(
-                            selected = tab == index, onClick = { tab = index },
+                            selected = tab == index, onClick = { if (marineSoundsEnabled && tab != index) playMarineSound("sonar"); tab = index },
                             icon = { Icon(when(index) { 0 -> Icons.Default.Home; 1 -> Icons.Default.Schedule; 2 -> Icons.Default.Construction; else -> Icons.Default.Inventory2 }, label) },
                             label = { Text(label, fontWeight = if (tab == index) FontWeight.SemiBold else FontWeight.Normal) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = seaNavy, selectedTextColor = seaTeal, indicatorColor = seaTeal, unselectedIconColor = steelBlue, unselectedTextColor = steelBlue)
@@ -669,6 +670,27 @@ fun WorkHelperApp() {
                             Spacer(Modifier.height(8.dp))
                             Card { Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                                 Row(verticalAlignment=Alignment.CenterVertically) {
+                                    Icon(Icons.Default.VolumeUp,null,tint=MaterialTheme.colorScheme.secondary)
+                                    Spacer(Modifier.width(8.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Морские звуки",fontWeight=FontWeight.SemiBold)
+                                        Text("Сонар, корабельный звон и гудок",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Switch(checked=marineSoundsEnabled,onCheckedChange={
+                                        marineSoundsEnabled=it
+                                        prefs.edit().putBoolean("marine_sounds_enabled",it).apply()
+                                        if(it) playMarineSound("bell")
+                                    })
+                                }
+                                if(marineSoundsEnabled) {
+                                    TextButton(onClick={playMarineSound("wave");playMarineSound("bell")}) {
+                                        Icon(Icons.Default.Waves,null); Spacer(Modifier.width(6.dp)); Text("Проверить звуки")
+                                    }
+                                }
+                            } }
+                            Spacer(Modifier.height(12.dp))
+                            Card { Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                                Row(verticalAlignment=Alignment.CenterVertically) {
                                     Icon(Icons.Default.Payments,null,tint=MaterialTheme.colorScheme.secondary)
                                     Spacer(Modifier.width(8.dp))
                                     Column(Modifier.weight(1f)) { Text("Часовая ставка",fontWeight=FontWeight.SemiBold);Text("${money(hourlyRate)} за час",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -823,6 +845,7 @@ fun WorkHelperApp() {
                     workRecords=if(editingWorkIndex>=0) workRecords.toMutableList().also { it[editingWorkIndex]=updated } else workRecords+updated
                     editingWorkIndex=-1
                     saveWorkRecords()
+                    if (marineSoundsEnabled && editingWorkIndex < 0) playMarineSound("bell")
                     showWorkDialog=false
                 }
             }) { Text("Сохранить") }},
@@ -924,7 +947,7 @@ fun WorkHelperApp() {
                     shifts=if(editingShiftIndex>=0) shifts.toMutableList().also { it[editingShiftIndex]=updated } else shifts+updated
                     editingShiftIndex=-1
                     saveShifts()
-                    if (isNewShift) playShipHorn()
+                    if (isNewShift && marineSoundsEnabled) playShipHorn()
                     showShiftDialog=false
                 }
             }) { Text("Сохранить") }},
@@ -945,7 +968,9 @@ fun WorkHelperApp() {
                     val updated=Payment(paymentDate,a,paymentNote.trim())
                     payments=if(editingPaymentIndex>=0) payments.toMutableList().also { it[editingPaymentIndex]=updated } else payments+updated
                     editingPaymentIndex=-1
-                    savePayments(); showPaymentDialog=false
+                    savePayments()
+                    if (marineSoundsEnabled && editingPaymentIndex < 0) playMarineSound("metal")
+                    showPaymentDialog=false
                 }
             }) { Text("Сохранить") }},
             dismissButton={TextButton(onClick={showPaymentDialog=false; editingPaymentIndex=-1}) { Text("Отмена") }}
@@ -1186,6 +1211,71 @@ fun EntryList(entries:List<Entry>) {
             }
         }
     }
+}
+
+
+private fun playMarineSound(kind: String) {
+    Thread {
+        val sampleRate = 44100
+        val duration = when (kind) { "sonar" -> 0.72; "wave" -> 1.25; "metal" -> 0.48; else -> 1.05 }
+        val count = (sampleRate * duration).toInt()
+        val samples = ShortArray(count)
+        for (i in 0 until count) {
+            val t = i.toDouble() / sampleRate
+            val value = when (kind) {
+                "sonar" -> {
+                    val first = kotlin.math.sin(2.0 * Math.PI * 920.0 * t) * kotlin.math.exp(-t * 5.2)
+                    val echoT = (t - 0.24).coerceAtLeast(0.0)
+                    val echo = if (t >= 0.24) kotlin.math.sin(2.0 * Math.PI * 1320.0 * echoT) * kotlin.math.exp(-echoT * 6.5) * 0.42 else 0.0
+                    (first + echo) * 0.34
+                }
+                "wave" -> {
+                    val swell = 0.5 + 0.5 * kotlin.math.sin(2.0 * Math.PI * 0.8 * t)
+                    val wash = kotlin.math.sin(2.0 * Math.PI * 73.0 * t) * 0.28 +
+                        kotlin.math.sin(2.0 * Math.PI * 97.0 * t) * 0.18 +
+                        kotlin.math.sin(2.0 * Math.PI * 131.0 * t) * 0.12
+                    val texture = kotlin.math.sin(2.0 * Math.PI * 317.0 * t) * kotlin.math.sin(2.0 * Math.PI * 23.0 * t) * 0.08
+                    (wash + texture) * swell * (1.0 - t / duration) * 0.55
+                }
+                "metal" -> {
+                    val decay = kotlin.math.exp(-t * 8.0)
+                    (kotlin.math.sin(2.0 * Math.PI * 740.0 * t) * 0.5 +
+                        kotlin.math.sin(2.0 * Math.PI * 1110.0 * t) * 0.28 +
+                        kotlin.math.sin(2.0 * Math.PI * 1480.0 * t) * 0.14) * decay * 0.42
+                }
+                else -> {
+                    val decay = kotlin.math.exp(-t * 2.8)
+                    (kotlin.math.sin(2.0 * Math.PI * 620.0 * t) * 0.5 +
+                        kotlin.math.sin(2.0 * Math.PI * 930.0 * t) * 0.32 +
+                        kotlin.math.sin(2.0 * Math.PI * 1240.0 * t) * 0.18) * decay * 0.38
+                }
+            }
+            val fadeIn = (t / 0.025).coerceIn(0.0, 1.0)
+            val fadeOut = ((duration - t) / 0.08).coerceIn(0.0, 1.0)
+            samples[i] = (value * fadeIn * fadeOut * Short.MAX_VALUE).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        var track: AudioTrack? = null
+        try {
+            val minBuffer = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            track = AudioTrack.Builder()
+                .setAudioAttributes(AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                .setAudioFormat(AudioFormat.Builder().setSampleRate(sampleRate)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
+                .setBufferSizeInBytes(maxOf(minBuffer, samples.size * 2))
+                .setTransferMode(AudioTrack.MODE_STATIC).build()
+            track.write(samples, 0, samples.size)
+            track.play()
+            Thread.sleep((duration * 1000).toLong() + 120)
+        } catch (_: Exception) {
+        } finally {
+            runCatching { track?.stop() }
+            runCatching { track?.release() }
+        }
+    }.start()
 }
 
 private fun playShipHorn() {
