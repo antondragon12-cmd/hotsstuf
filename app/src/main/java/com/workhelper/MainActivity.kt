@@ -42,6 +42,7 @@ data class Entry(val type: String, val title: String, val detail: String, val da
 data class Shift(val date: String, val hours: Double, val note: String, val rate: Double = HOURLY_RATE)
 data class Payment(val date: String, val amount: Double, val note: String)
 data class WorkRecord(val date: String, val vessel: String, val workType: String, val material: String, val quantity: Double, val unit: String, val hours: Double, val note: String)
+data class VoiceCommand(val type: String, val number: Double? = null, val unit: String = "", val summary: String = "")
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -103,6 +104,10 @@ fun WorkHelperApp() {
     var paymentDate by remember { mutableStateOf(today()) }
     var paymentAmount by remember { mutableStateOf("") }
     var paymentNote by remember { mutableStateOf("") }
+    var assistantOpen by remember { mutableStateOf(false) }
+    var assistantText by remember { mutableStateOf("") }
+    var assistantCommand by remember { mutableStateOf<VoiceCommand?>(null) }
+    var assistantMessage by remember { mutableStateOf("Скажи, что нужно сделать.") }
 
     fun saveEntries() {
         val arr = JSONArray()
@@ -131,7 +136,7 @@ fun WorkHelperApp() {
 
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (!spoken.isNullOrBlank()) { title = spoken; showAdd = true }
+        if (!spoken.isNullOrBlank()) { assistantText = spoken; assistantCommand = parseVoiceCommand(spoken); assistantMessage = assistantCommand?.summary ?: "Не распознано" }
     }
 
     val seaNavy = androidx.compose.ui.graphics.Color(0xFF071B2B)
@@ -166,12 +171,9 @@ fun WorkHelperApp() {
                         }
                     } },
                     actions = {
-                        IconButton(onClick = {
-                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
-                            runCatching { speech.launch(intent) }
-                        }) { Icon(Icons.Default.Mic, "Голосовой ввод") }
+                        IconButton(onClick = { assistantText = ""; assistantCommand = null; assistantMessage = "Скажи, что нужно сделать."; assistantOpen = true }) {
+                            Icon(Icons.Default.Mic, "Морской помощник")
+                        }
                     }
                 )
             },
@@ -528,6 +530,64 @@ fun WorkHelperApp() {
         }
 
 
+        if (assistantOpen) AlertDialog(
+            onDismissRequest = { assistantOpen = false },
+            title = { Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.RecordVoiceOver, null, tint = MaterialTheme.colorScheme.secondary)
+                Spacer(Modifier.width(10.dp))
+                Column { Text("Морской помощник", fontWeight = FontWeight.Bold); Text("ГОЛОСОВОЕ УПРАВЛЕНИЕ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) }
+            } },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Default.Mic, null, modifier = Modifier.size(30.dp), tint = MaterialTheme.colorScheme.secondary)
+                        Text("Говори естественно", fontWeight = FontWeight.SemiBold)
+                        Text("Добавь смену 12 часов · Сколько осталось получить?", style = MaterialTheme.typography.bodySmall)
+                        Button(onClick = {
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+                                .putExtra(RecognizerIntent.EXTRA_PROMPT, "Скажите команду")
+                            runCatching { speech.launch(intent) }.onFailure { assistantMessage = "Распознавание речи недоступно. Введи команду вручную." }
+                        }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Mic, null); Spacer(Modifier.width(6.dp)); Text("Начать говорить") }
+                    }
+                }
+                OutlinedTextField(value = assistantText, onValueChange = { assistantText = it; assistantCommand = null },
+                    modifier = Modifier.fillMaxWidth(), label = { Text("Текст команды") }, minLines = 2, maxLines = 3)
+                OutlinedButton(onClick = { assistantCommand = parseVoiceCommand(assistantText); assistantMessage = assistantCommand?.summary ?: "" },
+                    enabled = assistantText.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Распознать команду") }
+                Card { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("ОТВЕТ ПОМОЩНИКА", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                    Text(assistantMessage)
+                    if (assistantCommand?.type == "query") {
+                        val earned = shifts.sumOf { it.hours * it.rate }
+                        val paid = payments.sumOf { it.amount }
+                        val resultText = when (assistantCommand?.unit) {
+                            "balance" -> "Остаток: " + money(earned-paid)
+                            "earned" -> "Начислено: " + money(earned)
+                            "hours" -> "Часов: " + formatHours(shifts.sumOf { it.hours })
+                            "month" -> "За месяц: " + money(shifts.filter { isInCurrentMonth(it.date) }.sumOf { it.hours * it.rate })
+                            else -> ""
+                        }
+                        Text(resultText, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
+                    }
+                } }
+                Text("Примеры: «Добавь смену 12 часов» · «Запиши выплату 15000» · «Сколько заработал за месяц?»", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } },
+            confirmButton = {
+                val cmd = assistantCommand
+                if (cmd != null && cmd.type in listOf("shift", "work", "payment")) TextButton(onClick = {
+                    when (cmd.type) {
+                        "shift" -> { tab=1; shiftDate=today(); shiftHours=cmd.number?.toString() ?: ""; shiftNote=""; editingShiftIndex=-1; showShiftDialog=true }
+                        "payment" -> { tab=1; paymentDate=today(); paymentAmount=cmd.number?.toString() ?: ""; paymentNote=""; editingPaymentIndex=-1; showPaymentDialog=true }
+                        "work" -> { tab=2; workDate=today(); workVessel=""; workType=assistantText; workMaterial=""; workQuantity=cmd.number?.toString() ?: ""; workUnit=cmd.unit.ifBlank { "м²" }; workHours=""; workNote=""; editingWorkIndex=-1; showWorkDialog=true }
+                    }
+                    assistantOpen=false
+                }) { Text("Продолжить и проверить") }
+                else TextButton(onClick = { assistantOpen=false }) { Text("Закрыть") }
+            },
+            dismissButton = { TextButton(onClick = { assistantOpen=false }) { Text("Отмена") } }
+        )
         if (deleteWorkIndex >= 0) AlertDialog(
             onDismissRequest={deleteWorkIndex=-1},
             title={Text("Удалить запись?")},
@@ -955,6 +1015,23 @@ private fun playShipHorn() {
             runCatching { track?.release() }
         }
     }.start()
+}
+
+
+fun parseVoiceCommand(raw: String): VoiceCommand {
+    val t = raw.lowercase(Locale("ru")).replace("ё","е")
+    val n = Regex("""(\d+(?:[,.]\d+)?)""").find(t)?.value?.replace(',','.')?.toDoubleOrNull()
+    val unit = when { t.contains("погон") -> "пог. м"; t.contains("сегмент") -> "сегм."; t.contains("штук") -> "шт."; else -> "м²" }
+    return when {
+        listOf("остаток","осталось получить","баланс").any { t.contains(it) } -> VoiceCommand("query",unit="balance",summary="Проверяю остаток по табелю.")
+        listOf("заработал за месяц","начислено за месяц","доход за месяц").any { t.contains(it) } -> VoiceCommand("query",unit="month",summary="Считаю начисления за месяц.")
+        listOf("сколько заработал","начислено всего").any { t.contains(it) } -> VoiceCommand("query",unit="earned",summary="Считаю все начисления.")
+        listOf("сколько часов","часов всего").any { t.contains(it) } -> VoiceCommand("query",unit="hours",summary="Считаю отработанные часы.")
+        listOf("выплат","получил").any { t.contains(it) } -> VoiceCommand("payment",n,summary=if(n!=null) "Подготовлена выплата на " + money(n) + ". Проверь перед сохранением." else "Укажи сумму выплаты.")
+        listOf("смен","отработал").any { t.contains(it) } -> VoiceCommand("shift",n,summary=if(n!=null) "Подготовлена смена на " + formatHours(n) + " часов. Проверь перед сохранением." else "Укажи количество часов.")
+        listOf("работ","изоляц","монтаж","квадрат","погон","сегмент").any { t.contains(it) } -> VoiceCommand("work",n,unit,if(n!=null) "Подготовлена запись на " + formatHours(n) + " " + unit + ". Заполни судно и проверь поля." else "Подготовлена запись о работе. Заполни судно и объём.")
+        else -> VoiceCommand("unknown",summary="Не распознал команду. Скажи, например: «Добавь смену 12 часов».")
+    }
 }
 
 fun today():String=SimpleDateFormat("dd.MM.yyyy",Locale("ru")).format(Date())
