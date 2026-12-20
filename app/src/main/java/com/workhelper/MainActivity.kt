@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -171,7 +172,9 @@ fun WorkHelperApp() {
     val seaTeal = androidx.compose.ui.graphics.Color(0xFF35C6C8)
     val steelBlue = androidx.compose.ui.graphics.Color(0xFF8FAFC0)
 
-    MaterialTheme(colorScheme = darkColorScheme(
+    MaterialTheme(
+        shapes = androidx.compose.material3.Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp)),
+        colorScheme = darkColorScheme(
         primary = seaTeal,
         onPrimary = androidx.compose.ui.graphics.Color(0xFF002B32),
         secondary = androidx.compose.ui.graphics.Color(0xFF79DCE0),
@@ -206,7 +209,7 @@ fun WorkHelperApp() {
                 )
             },
             bottomBar = {
-                NavigationBar(modifier = Modifier.height(76.dp), containerColor = androidx.compose.ui.graphics.Color(0xFF091F30), contentColor = seaTeal, windowInsets = WindowInsets(0)) {
+                NavigationBar(modifier = Modifier.height(68.dp), containerColor = androidx.compose.ui.graphics.Color(0xFF091F30), contentColor = seaTeal, windowInsets = WindowInsets(0)) {
                     listOf("Главная", "Табель", "Работы", "Склад").forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = tab == index, onClick = { tab = index },
@@ -218,7 +221,7 @@ fun WorkHelperApp() {
                 }
             },
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 14.dp).then(if(tab != 2) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 14.dp, vertical = 10.dp).then(if(tab != 2) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
                 when(tab) {
                     0 -> {
                         val earnedAll = shifts.sumOf { it.hours * it.rate }
@@ -294,7 +297,7 @@ fun WorkHelperApp() {
                         val balance = earnedAll - paidAll
                         val weekEarned = shifts.filter { isInCurrentWeek(it.date) }.sumOf { it.hours * it.rate }
                         val monthEarned = shifts.filter { isInCurrentMonth(it.date) }.sumOf { it.hours * it.rate }
-                        Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                        Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
                             Row(verticalAlignment=Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(3.dp)) {
                                     Text("УЧЁТ РАБОЧЕГО ВРЕМЕНИ", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.secondary, fontWeight=FontWeight.Bold, letterSpacing=androidx.compose.ui.unit.TextUnit(1.1f, androidx.compose.ui.unit.TextUnitType.Sp))
@@ -601,12 +604,18 @@ fun WorkHelperApp() {
                             val lowCount = stockItems.count { it.minimum > 0 && it.quantity <= it.minimum }
                             Row(verticalAlignment=Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("Склад материалов", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
+                                    Text("СКЛАД МАТЕРИАЛОВ", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.secondary, fontWeight=FontWeight.Bold, letterSpacing=1.sp)
+                                    Text("Остатки и запасы", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
                                     Text("${stockItems.size} позиций · ${lowCount} требуют пополнения", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 FilledTonalButton(onClick={stockName="";stockQuantity="";stockUnit="шт.";stockMinimum="0";stockNote="";editingStockIndex=-1;showStockDialog=true}) {
                                     Icon(Icons.Default.Add, null); Spacer(Modifier.width(4.dp)); Text("Материал")
                                 }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                StatCard("Позиций на складе", stockItems.size.toString(), Modifier.weight(1f))
+                                StatCard("Нужно пополнить", lowCount.toString(), Modifier.weight(1f))
                             }
                             Spacer(Modifier.height(8.dp))
                             OutlinedTextField(value=stockSearch,onValueChange={stockSearch=it},modifier=Modifier.fillMaxWidth(),singleLine=true,
@@ -647,10 +656,18 @@ fun WorkHelperApp() {
                                 }
                             }
                         } else {
-                            Text("Настройки", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
-                            Text("ПАРАМЕТРЫ РАБОЧЕГО ПОМОЩНИКА",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
-                            Spacer(Modifier.height(10.dp))
-                            Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                                    Text("ПАРАМЕТРЫ ПРИЛОЖЕНИЯ",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
+                                    Text("Настройки", style=MaterialTheme.typography.headlineMedium, fontWeight=FontWeight.ExtraBold)
+                                    Text("Ставка, график и отчёты",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceVariant) {
+                                    Box(Modifier.size(48.dp),contentAlignment=Alignment.Center) { Icon(Icons.Default.Settings,null,tint=MaterialTheme.colorScheme.secondary,modifier=Modifier.size(25.dp)) }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Card { Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                                 Row(verticalAlignment=Alignment.CenterVertically) {
                                     Icon(Icons.Default.Payments,null,tint=MaterialTheme.colorScheme.secondary)
                                     Spacer(Modifier.width(8.dp))
@@ -666,7 +683,7 @@ fun WorkHelperApp() {
                                 }
                             } }
                             Spacer(Modifier.height(12.dp))
-                            Card { Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Card { Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                                 Row(verticalAlignment=Alignment.CenterVertically) {
                                     Icon(Icons.Default.Description,null,tint=MaterialTheme.colorScheme.secondary)
                                     Spacer(Modifier.width(8.dp))
@@ -761,7 +778,7 @@ fun WorkHelperApp() {
         if(showStockDialog) AlertDialog(
             onDismissRequest={showStockDialog=false;editingStockIndex=-1},
             title={Text(if(editingStockIndex>=0) "Изменить материал" else "Новый материал")},
-            text={Column(Modifier.heightIn(max=420.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+            text={Column(Modifier.fillMaxWidth().heightIn(max=420.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value=stockName,onValueChange={stockName=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Наименование")})
                 OutlinedTextField(value=stockQuantity,onValueChange={stockQuantity=it.replace(',','.')},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Текущий остаток")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
                 Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) { listOf("шт.","кг","м","м²","рулон","упак.").forEach { u -> FilterChip(selected=stockUnit==u,onClick={stockUnit=u},label={Text(u)}) } }
@@ -782,20 +799,20 @@ fun WorkHelperApp() {
             onDismissRequest={showWorkDialog=false; editingWorkIndex=-1},
             title={Text(if(editingWorkIndex>=0) "Изменить запись" else "Новая изоляционная работа")},
             text={
-                Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxWidth().heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     DatePickerButton("Дата", workDate) { workDate=it }
-                    OutlinedTextField(value=workVessel,onValueChange={workVessel=it},label={Text("Судно / помещение")},singleLine=true)
-                    OutlinedTextField(value=workType,onValueChange={workType=it},label={Text("Вид работ")},singleLine=true)
-                    OutlinedTextField(value=workMaterial,onValueChange={workMaterial=it},label={Text("Материал")},singleLine=true)
-                    OutlinedTextField(value=workQuantity,onValueChange={workQuantity=it.replace(',', '.')},label={Text("Объём")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
+                    OutlinedTextField(value=workVessel,onValueChange={workVessel=it},modifier=Modifier.fillMaxWidth(),label={Text("Судно / помещение")},singleLine=true)
+                    OutlinedTextField(value=workType,onValueChange={workType=it},modifier=Modifier.fillMaxWidth(),label={Text("Вид работ")},singleLine=true)
+                    OutlinedTextField(value=workMaterial,onValueChange={workMaterial=it},modifier=Modifier.fillMaxWidth(),label={Text("Материал")},singleLine=true)
+                    OutlinedTextField(value=workQuantity,onValueChange={workQuantity=it.replace(',', '.')},modifier=Modifier.fillMaxWidth(),label={Text("Объём")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
                     Text("Единица измерения")
                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                         listOf("м²","пог. м","шт.","сегм.").forEach { unit ->
                             FilterChip(selected=workUnit==unit,onClick={workUnit=unit},label={Text(unit)})
                         }
                     }
-                    OutlinedTextField(value=workHours,onValueChange={workHours=it.replace(',', '.')},label={Text("Затрачено часов")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
-                    OutlinedTextField(value=workNote,onValueChange={workNote=it},label={Text("Примечание")})
+                    OutlinedTextField(value=workHours,onValueChange={workHours=it.replace(',', '.')},modifier=Modifier.fillMaxWidth(),label={Text("Затрачено часов")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
+                    OutlinedTextField(value=workNote,onValueChange={workNote=it},modifier=Modifier.fillMaxWidth(),label={Text("Примечание")})
                 }
             },
             confirmButton={TextButton(onClick={
@@ -892,10 +909,10 @@ fun WorkHelperApp() {
         if(showShiftDialog) AlertDialog(
             onDismissRequest={showShiftDialog=false; editingShiftIndex=-1}, title={Text(if(editingShiftIndex>=0) "Изменить смену" else "Новая смена")},
             text={
-                Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxWidth().heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     DatePickerButton("Дата смены", shiftDate) { shiftDate = it }
-                    OutlinedTextField(value=shiftHours,onValueChange={shiftHours=it.replace(',', '.')},label={Text("Отработано часов")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
-                    OutlinedTextField(value=shiftNote,onValueChange={shiftNote=it},label={Text("Примечание (необязательно)")},singleLine=true)
+                    OutlinedTextField(value=shiftHours,onValueChange={shiftHours=it.replace(',', '.')},modifier=Modifier.fillMaxWidth(),label={Text("Отработано часов")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
+                    OutlinedTextField(value=shiftNote,onValueChange={shiftNote=it},modifier=Modifier.fillMaxWidth(),label={Text("Примечание (необязательно)")},singleLine=true)
                     Text("Начисление: ${money((shiftHours.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)*hourlyRate)}",color=MaterialTheme.colorScheme.secondary)
                 }
             },
@@ -916,10 +933,10 @@ fun WorkHelperApp() {
         if(showPaymentDialog) AlertDialog(
             onDismissRequest={showPaymentDialog=false; editingPaymentIndex=-1}, title={Text(if(editingPaymentIndex>=0) "Изменить выплату" else "Новая выплата")},
             text={
-                Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxWidth().heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     DatePickerButton("Дата выплаты", paymentDate) { paymentDate = it }
-                    OutlinedTextField(value=paymentAmount,onValueChange={paymentAmount=it.replace(',', '.')},label={Text("Сумма, ₽")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
-                    OutlinedTextField(value=paymentNote,onValueChange={paymentNote=it},label={Text("Примечание (необязательно)")},singleLine=true)
+                    OutlinedTextField(value=paymentAmount,onValueChange={paymentAmount=it.replace(',', '.')},modifier=Modifier.fillMaxWidth(),label={Text("Сумма, ₽")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
+                    OutlinedTextField(value=paymentNote,onValueChange={paymentNote=it},modifier=Modifier.fillMaxWidth(),label={Text("Примечание (необязательно)")},singleLine=true)
                 }
             },
             confirmButton={TextButton(onClick={
