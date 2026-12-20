@@ -285,7 +285,7 @@ fun WorkHelperApp() {
                                 shifts=shifts,
                                 selectedDate=selectedCalendarDate,
                                 onDateSelected={ selectedCalendarDate=it },
-                                onMonthChange={ delta -> calendarMonth=shiftMonth(calendarMonth,delta) },
+                                onMonthChange={ delta -> calendarMonth=shiftMonth(calendarMonth,delta); selectedCalendarDate=shiftMonth(calendarMonth,delta) },
                                 onToday={ selectedCalendarDate=today(); calendarMonth=today() }
                             )
                             val selectedShifts = shifts.withIndex().filter { it.value.date==selectedCalendarDate }.reversed()
@@ -663,6 +663,10 @@ fun ShiftCalendar(
     val hoursByDate = shifts.groupBy { it.date }.mapValues { entry -> entry.value.sumOf { it.hours } }
     val teal = MaterialTheme.colorScheme.secondary
     val todayDate = today()
+    val monthKey = SimpleDateFormat("MM.yyyy", Locale("ru")).format(monthCalendar.time)
+    val monthShifts = shifts.filter { it.date.endsWith(".$monthKey") }
+    val monthHours = monthShifts.sumOf { it.hours }
+    val monthEarned = monthShifts.sumOf { it.hours * it.rate }
 
     Card(shape=RoundedCornerShape(20.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -708,6 +712,22 @@ fun ShiftCalendar(
                                 }
                             }
                         }
+                    }
+                }
+            }
+            Card(shape=RoundedCornerShape(14.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
+                Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement=Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text("СМЕН", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(monthShifts.size.toString(), fontWeight=FontWeight.Bold, style=MaterialTheme.typography.titleMedium)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("ЧАСЫ", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(formatHours(monthHours), fontWeight=FontWeight.Bold, style=MaterialTheme.typography.titleMedium)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("НАЧИСЛЕНО", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(money(monthEarned), fontWeight=FontWeight.Bold, style=MaterialTheme.typography.titleSmall, color=teal)
                     }
                 }
             }
