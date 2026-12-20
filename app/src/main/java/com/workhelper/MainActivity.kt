@@ -337,11 +337,8 @@ fun WorkHelperApp() {
                                 StatCard("За неделю", money(weekEarned), Modifier.weight(1f))
                                 StatCard("За месяц", money(monthEarned), Modifier.weight(1f))
                             }
-                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                Button(onClick={shiftDate=today(); shiftHours=""; shiftNote=""; showShiftDialog=true}, modifier=Modifier.weight(1f), shape=RoundedCornerShape(14.dp)) {
-                                    Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Новая смена")
-                                }
-                                OutlinedButton(onClick={paymentDate=today(); paymentAmount=""; paymentNote=""; showPaymentDialog=true}, modifier=Modifier.weight(1f), shape=RoundedCornerShape(14.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.End) {
+                                OutlinedButton(onClick={paymentDate=today(); paymentAmount=""; paymentNote=""; showPaymentDialog=true}, shape=RoundedCornerShape(14.dp)) {
                                     Icon(Icons.Default.Payments, null); Spacer(Modifier.width(6.dp)); Text("Выплата")
                                 }
                             }
