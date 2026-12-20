@@ -399,37 +399,48 @@ fun WorkHelperApp() {
         if (!spoken.isNullOrBlank()) { assistantText = spoken; assistantCommand = parseVoiceCommand(spoken); assistantMessage = assistantCommand?.summary ?: "Не распознано" }
     }
 
-    val seaNavy = androidx.compose.ui.graphics.Color(0xFF071B2B)
-    val deepBlue = androidx.compose.ui.graphics.Color(0xFF0B2638)
-    val seaTeal = androidx.compose.ui.graphics.Color(0xFF35C6C8)
-    val steelBlue = androidx.compose.ui.graphics.Color(0xFF8FAFC0)
+    // Marine Premium 2.0 — единая палитра интерфейса
+    val seaNavy = androidx.compose.ui.graphics.Color(0xFF061522)
+    val deepBlue = androidx.compose.ui.graphics.Color(0xFF0D2233)
+    val seaTeal = androidx.compose.ui.graphics.Color(0xFF4DD6D2)
+    val steelBlue = androidx.compose.ui.graphics.Color(0xFF91AFC0)
+    val surfaceRaised = androidx.compose.ui.graphics.Color(0xFF122C40)
+    val brightText = androidx.compose.ui.graphics.Color(0xFFF1FAFC)
 
     MaterialTheme(
         shapes = androidx.compose.material3.Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp)),
         colorScheme = darkColorScheme(
         primary = seaTeal,
-        onPrimary = androidx.compose.ui.graphics.Color(0xFF002B32),
-        secondary = androidx.compose.ui.graphics.Color(0xFF79DCE0),
-        tertiary = androidx.compose.ui.graphics.Color(0xFFB7C9D5),
+        onPrimary = androidx.compose.ui.graphics.Color(0xFF03252B),
+        secondary = androidx.compose.ui.graphics.Color(0xFF83E2DC),
+        tertiary = androidx.compose.ui.graphics.Color(0xFF9BB8C8),
         background = seaNavy,
         surface = deepBlue,
-        surfaceVariant = androidx.compose.ui.graphics.Color(0xFF17384B),
-        onSurfaceVariant = steelBlue
+        surfaceVariant = surfaceRaised,
+        onSurfaceVariant = steelBlue,
+        onBackground = brightText,
+        onSurface = brightText,
+        outline = androidx.compose.ui.graphics.Color(0xFF29475A),
+        outlineVariant = androidx.compose.ui.graphics.Color(0xFF1D394D)
     )) {
         Scaffold(
             containerColor = seaNavy,
             topBar = {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = androidx.compose.ui.graphics.Color(0xFF0A2132),
-                        titleContentColor = androidx.compose.ui.graphics.Color(0xFFEAF7FA),
+                        containerColor = androidx.compose.ui.graphics.Color(0xFF081B2A),
+                        titleContentColor = brightText,
                         actionIconContentColor = seaTeal
                     ),
-                    title = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("⚓", style = MaterialTheme.typography.headlineMedium)
-                        Column {
-                            Text("Рабочий помощник", fontWeight = FontWeight.Bold)
-                            Text("СУДОВОЙ ЖУРНАЛ · ЛИЧНЫЙ УЧЁТ", style = MaterialTheme.typography.labelSmall, color = steelBlue)
+                    title = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                        Surface(shape = RoundedCornerShape(14.dp), color = androidx.compose.ui.graphics.Color(0xFF12394A)) {
+                            Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+                                Text("⚓", style = MaterialTheme.typography.headlineSmall, color = seaTeal)
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text("WORKHELPER", fontWeight = FontWeight.ExtraBold, letterSpacing = 1.15.sp, style = MaterialTheme.typography.titleMedium)
+                            Text("ЛИЧНЫЙ РАБОЧИЙ ЖУРНАЛ", style = MaterialTheme.typography.labelSmall, color = steelBlue, letterSpacing = 0.65.sp)
                         }
                     } },
                     actions = {
@@ -441,19 +452,19 @@ fun WorkHelperApp() {
                 )
             },
             bottomBar = {
-                NavigationBar(modifier = Modifier.height(70.dp), containerColor = androidx.compose.ui.graphics.Color(0xFF081A29), contentColor = seaTeal, windowInsets = WindowInsets(0)) {
+                NavigationBar(modifier = Modifier.height(76.dp), containerColor = androidx.compose.ui.graphics.Color(0xFF071725), contentColor = seaTeal, tonalElevation = 0.dp, windowInsets = WindowInsets(0)) {
                     listOf("Главная", "Табель", "Работы", "Склад").forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = tab == index, onClick = { if (marineSoundsEnabled && tab != index) playMarineSound("sonar"); tab = index },
                             icon = { Icon(when(index) { 0 -> Icons.Default.Home; 1 -> Icons.Default.Schedule; 2 -> Icons.Default.Construction; else -> Icons.Default.Inventory2 }, label) },
                             label = { Text(label, fontWeight = if (tab == index) FontWeight.SemiBold else FontWeight.Normal) },
-                            colors = NavigationBarItemDefaults.colors(selectedIconColor = seaNavy, selectedTextColor = seaTeal, indicatorColor = seaTeal, unselectedIconColor = steelBlue, unselectedTextColor = steelBlue)
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = seaNavy, selectedTextColor = seaTeal, indicatorColor = androidx.compose.ui.graphics.Color(0xFF4DD6D2), unselectedIconColor = androidx.compose.ui.graphics.Color(0xFF7895A8), unselectedTextColor = androidx.compose.ui.graphics.Color(0xFF7895A8))
                         )
                     }
                 }
             },
         ) { padding ->
-            Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(seaNavy, androidx.compose.ui.graphics.Color(0xFF0A2233), seaNavy))).padding(padding).padding(horizontal = 14.dp, vertical = 10.dp).then(if(tab != 2) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+            Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(seaNavy, androidx.compose.ui.graphics.Color(0xFF0A2030), seaNavy))).padding(padding).padding(horizontal = 18.dp, vertical = 14.dp).then(if(tab != 2) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
                 when(tab) {
                     0 -> {
                         val earnedAll = shifts.sumOf { it.hours * it.rate }
@@ -1450,26 +1461,26 @@ fun SummaryLine(label:String,value:String,emphasize:Boolean=false) {
 fun StatCard(label:String,value:String,modifier:Modifier=Modifier) {
     Card(
         modifier,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             Modifier.fillMaxWidth()
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            androidx.compose.ui.graphics.Color(0xFF15364B),
-                            androidx.compose.ui.graphics.Color(0xFF102A3D),
-                            androidx.compose.ui.graphics.Color(0xFF0D2436)
+                            androidx.compose.ui.graphics.Color(0xFF17364A),
+                            androidx.compose.ui.graphics.Color(0xFF102B3E),
+                            androidx.compose.ui.graphics.Color(0xFF0D2538)
                         )
                     )
                 )
-                .padding(horizontal = 15.dp, vertical = 14.dp),
+                .padding(horizontal = 17.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color(0xFFA9C2D1), letterSpacing = 0.35.sp)
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color(0xFFF0FAFF), maxLines = 1)
+            Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color(0xFFA9C2D1), letterSpacing = 0.75.sp, fontWeight = FontWeight.SemiBold)
+            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color(0xFFF0FAFF), maxLines = 1)
             Box(
                 Modifier.width(34.dp).height(3.dp)
                     .background(
