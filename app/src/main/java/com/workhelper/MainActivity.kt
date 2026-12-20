@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -284,7 +285,8 @@ fun WorkHelperApp() {
                                 shifts=shifts,
                                 selectedDate=selectedCalendarDate,
                                 onDateSelected={ selectedCalendarDate=it },
-                                onMonthChange={ delta -> calendarMonth=shiftMonth(calendarMonth,delta) }
+                                onMonthChange={ delta -> calendarMonth=shiftMonth(calendarMonth,delta) },
+                                onToday={ selectedCalendarDate=today(); calendarMonth=today() }
                             )
                             val selectedShifts = shifts.withIndex().filter { it.value.date==selectedCalendarDate }.reversed()
                             Card(shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
@@ -645,7 +647,8 @@ fun ShiftCalendar(
     shifts: List<Shift>,
     selectedDate: String,
     onDateSelected: (String) -> Unit,
-    onMonthChange: (Int) -> Unit
+    onMonthChange: (Int) -> Unit,
+    onToday: () -> Unit
 ) {
     val monthCalendar = Calendar.getInstance().apply {
         time = parseDate(monthDate) ?: Date()
@@ -712,7 +715,7 @@ fun ShiftCalendar(
                 Surface(Modifier.size(8.dp), shape=RoundedCornerShape(4.dp), color=teal) {}
                 Text("Есть смена", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick={onDateSelected(today())}) { Text("Сегодня") }
+                TextButton(onClick=onToday) { Text("Сегодня") }
             }
         }
     }
