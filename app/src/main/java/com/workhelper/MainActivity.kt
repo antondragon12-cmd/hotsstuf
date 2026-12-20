@@ -85,6 +85,9 @@ fun WorkHelperApp() {
     var shiftDate by remember { mutableStateOf(today()) }
     var shiftHours by remember { mutableStateOf("") }
     var shiftNote by remember { mutableStateOf("") }
+    var showShiftCalendar by remember { mutableStateOf(true) }
+    var calendarMonth by remember { mutableStateOf(today()) }
+    var selectedCalendarDate by remember { mutableStateOf(today()) }
     var paymentDate by remember { mutableStateOf(today()) }
     var paymentAmount by remember { mutableStateOf("") }
     var paymentNote by remember { mutableStateOf("") }
@@ -268,12 +271,63 @@ fun WorkHelperApp() {
                             OutlinedButton(onClick={paymentDate=today(); paymentAmount=""; paymentNote=""; showPaymentDialog=true}, modifier=Modifier.weight(1f)) { Text("Записать выплату") }
                         }
                         Spacer(Modifier.height(14.dp))
-                        Text("История смен", style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.SemiBold)
-                        if(shifts.isEmpty()) Text("Пока нет смен. Нажми «Добавить смену».", Modifier.padding(vertical=12.dp), color=MaterialTheme.colorScheme.onSurfaceVariant)
-                        else LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp), modifier=Modifier.weight(1f, fill=false)) {
-                            items(shifts.indices.reversed().toList()) { index ->
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            Text("Календарь смен", Modifier.weight(1f), style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.SemiBold)
+                            SingleChoiceSegmentedButtonRow {
+                                SegmentedButton(selected=showShiftCalendar,onClick={showShiftCalendar=true},shape=SegmentedButtonDefaults.itemShape(0,2)) { Text("Месяц") }
+                                SegmentedButton(selected=!showShiftCalendar,onClick={showShiftCalendar=false},shape=SegmentedButtonDefaults.itemShape(1,2)) { Text("Список") }
+                            }
+                        }
+                        if (showShiftCalendar) {
+                            ShiftCalendar(
+                                monthDate=calendarMonth,
+                                shifts=shifts,
+                                selectedDate=selectedCalendarDate,
+                                onDateSelected={ selectedCalendarDate=it },
+                                onMonthChange={ delta -> calendarMonth=shiftMonth(calendarMonth,delta) }
+                            )
+                            val selectedShifts = shifts.withIndex().filter { it.value.date==selectedCalendarDate }.reversed()
+                            Card(shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
+                                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                    Row(verticalAlignment=Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("ВЫБРАННЫЙ ДЕНЬ", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.secondary, fontWeight=FontWeight.Bold)
+                                            Text(selectedCalendarDate, style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.Bold)
+                                        }
+                                        Text("${formatHours(selectedShifts.sumOf { it.value.hours })} ч", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold, color=MaterialTheme.colorScheme.secondary)
+                                    }
+                                    Text("Начислено: ${money(selectedShifts.sumOf { it.value.hours*it.value.rate })}", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Button(onClick={shiftDate=selectedCalendarDate; shiftHours=""; shiftNote=""; showShiftDialog=true}, modifier=Modifier.fillMaxWidth()) {
+                                        Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Добавить смену на этот день")
+                                    }
+                                    if (selectedShifts.isEmpty()) {
+                                        Text("На эту дату смен нет.", color=MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.bodySmall)
+                                    } else selectedShifts.forEach { indexed ->
+                                        val s=indexed.value
+                                        HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+                                        Row(verticalAlignment=Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                                                Text("${formatHours(s.hours)} ч × ${money(s.rate)}", fontWeight=FontWeight.SemiBold)
+                                                if(s.note.isNotBlank()) Text(s.note, style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            Text(money(s.hours*s.rate), fontWeight=FontWeight.Bold, color=MaterialTheme.colorScheme.secondary)
+                                        }
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.End) {
+                                            TextButton(onClick={
+                                                editingShiftIndex=indexed.index; shiftDate=s.date; shiftHours=s.hours.toString()
+                                                shiftNote=s.note; showShiftDialog=true
+                                            }) { Icon(Icons.Default.Edit, null); Text("Изменить") }
+                                            TextButton(onClick={deleteShiftIndex=indexed.index}) { Icon(Icons.Default.Delete, null); Text("Удалить") }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Text("Все смены", style=MaterialTheme.typography.titleSmall, fontWeight=FontWeight.SemiBold)
+                            if(shifts.isEmpty()) Text("Пока нет смен. Нажми «Добавить смену».", Modifier.padding(vertical=12.dp), color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            else shifts.indices.reversed().forEach { index ->
                                 val s=shifts[index]
-                                Card(shape=RoundedCornerShape(12.dp)) {
+                                Card(shape=RoundedCornerShape(12.dp), modifier=Modifier.fillMaxWidth().padding(vertical=3.dp)) {
                                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
                                         Row(verticalAlignment=Alignment.CenterVertically) {
                                             Column(Modifier.weight(1f)) {
@@ -583,6 +637,94 @@ fun WorkHelperApp() {
             dismissButton={TextButton(onClick={showAdd=false}) { Text("Отмена") }}
         )
     }
+}
+
+@Composable
+fun ShiftCalendar(
+    monthDate: String,
+    shifts: List<Shift>,
+    selectedDate: String,
+    onDateSelected: (String) -> Unit,
+    onMonthChange: (Int) -> Unit
+) {
+    val monthCalendar = Calendar.getInstance().apply {
+        time = parseDate(monthDate) ?: Date()
+        set(Calendar.DAY_OF_MONTH, 1)
+    }
+    val monthLabel = SimpleDateFormat("LLLL yyyy", Locale("ru")).format(monthCalendar.time)
+        .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("ru")) else it.toString() }
+    val firstOffset = (monthCalendar.get(Calendar.DAY_OF_WEEK) + 5) % 7
+    val daysInMonth = monthCalendar.getActualMaximum(Calendar.DAY_OF_MONTH)
+    val cells = (List(firstOffset) { 0 } + (1..daysInMonth).toList()).toMutableList()
+    while (cells.size % 7 != 0) cells.add(0)
+    val hoursByDate = shifts.groupBy { it.date }.mapValues { entry -> entry.value.sumOf { it.hours } }
+    val teal = MaterialTheme.colorScheme.secondary
+    val todayDate = today()
+
+    Card(shape=RoundedCornerShape(20.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                IconButton(onClick={onMonthChange(-1)}) { Icon(Icons.Default.ChevronLeft, "Предыдущий месяц") }
+                Column(Modifier.weight(1f), horizontalAlignment=Alignment.CenterHorizontally) {
+                    Text(monthLabel, style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
+                    Text("ГРАФИК РАБОЧЕГО ВРЕМЕНИ", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                IconButton(onClick={onMonthChange(1)}) { Icon(Icons.Default.ChevronRight, "Следующий месяц") }
+            }
+            Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                listOf("ПН","ВТ","СР","ЧТ","ПТ","СБ","ВС").forEach { day ->
+                    Box(Modifier.weight(1f), contentAlignment=Alignment.Center) {
+                        Text(day, style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant, fontWeight=FontWeight.Bold)
+                    }
+                }
+            }
+            cells.chunked(7).forEach { week ->
+                Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                    week.forEach { day ->
+                        if (day==0) {
+                            Spacer(Modifier.weight(1f).height(48.dp))
+                        } else {
+                            val date = String.format(Locale("ru"), "%02d.%02d.%04d", day, monthCalendar.get(Calendar.MONTH)+1, monthCalendar.get(Calendar.YEAR))
+                            val selected = date==selectedDate
+                            val worked = hoursByDate[date]
+                            val isToday = date==todayDate
+                            Surface(
+                                modifier=Modifier.weight(1f).height(48.dp).clickable { onDateSelected(date) },
+                                shape=RoundedCornerShape(10.dp),
+                                color=when { selected -> MaterialTheme.colorScheme.primaryContainer; isToday -> MaterialTheme.colorScheme.surfaceVariant; else -> MaterialTheme.colorScheme.surface }
+                            ) {
+                                Column(horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.Center) {
+                                    Text(day.toString(), fontWeight=if(selected || isToday) FontWeight.Bold else FontWeight.Medium,
+                                        color=if(selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
+                                    if (worked!=null) {
+                                        Text("${formatHours(worked)}ч", style=MaterialTheme.typography.labelSmall,
+                                            color=if(selected) MaterialTheme.colorScheme.onPrimaryContainer else teal, maxLines=1)
+                                    } else {
+                                        Spacer(Modifier.height(3.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                Surface(Modifier.size(8.dp), shape=RoundedCornerShape(4.dp), color=teal) {}
+                Text("Есть смена", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick={onDateSelected(today())}) { Text("Сегодня") }
+            }
+        }
+    }
+}
+
+fun shiftMonth(value: String, delta: Int): String {
+    val calendar = Calendar.getInstance().apply {
+        time = parseDate(value) ?: Date()
+        set(Calendar.DAY_OF_MONTH, 1)
+        add(Calendar.MONTH, delta)
+    }
+    return SimpleDateFormat("dd.MM.yyyy", Locale("ru")).format(calendar.time)
 }
 
 @Composable
