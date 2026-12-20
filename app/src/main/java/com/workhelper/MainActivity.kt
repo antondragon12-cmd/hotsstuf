@@ -1768,27 +1768,27 @@ private fun shareDailyWorkReport(
         appendLine("1. УЧЁТ РАБОЧЕГО ВРЕМЕНИ")
         if (dayShifts.isEmpty()) appendLine("Смен за этот день нет.")
         else dayShifts.forEachIndexed { index, shift ->
-            appendLine("\${index + 1}. \${formatHours(shift.hours)} ч · ставка \${money(shift.rate)}/ч · начислено \${money(shift.hours * shift.rate)}")
-            if (shift.note.isNotBlank()) appendLine("   Примечание: \${shift.note}")
+            appendLine("${index + 1}. ${formatHours(shift.hours)} ч · ставка ${money(shift.rate)}/ч · начислено ${money(shift.hours * shift.rate)}")
+            if (shift.note.isNotBlank()) appendLine("   Примечание: ${shift.note}")
         }
-        appendLine("Итого по сменам: \${formatHours(totalShiftHours)} ч · \${money(earned)}")
+        appendLine("Итого по сменам: ${formatHours(totalShiftHours)} ч · ${money(earned)}")
         appendLine()
         appendLine("2. ВЫПОЛНЕННЫЕ РАБОТЫ")
         if (dayWorks.isEmpty()) appendLine("Записей о работах за этот день нет.")
         else dayWorks.forEachIndexed { index, work ->
-            appendLine("\${index + 1}. \${work.vessel.ifBlank { "Судно / помещение не указано" }}")
-            appendLine("   Работа: \${work.workType}")
-            appendLine("   Объём: \${formatHours(work.quantity)} \${work.unit}")
-            if (work.material.isNotBlank()) appendLine("   Материал: \${work.material}")
-            if (work.hours > 0) appendLine("   Затрачено: \${formatHours(work.hours)} ч")
-            if (work.note.isNotBlank()) appendLine("   Примечание: \${work.note}")
+            appendLine("${index + 1}. ${work.vessel.ifBlank { "Судно / помещение не указано" }}")
+            appendLine("   Работа: ${work.workType}")
+            appendLine("   Объём: ${formatHours(work.quantity)} ${work.unit}")
+            if (work.material.isNotBlank()) appendLine("   Материал: ${work.material}")
+            if (work.hours > 0) appendLine("   Затрачено: ${formatHours(work.hours)} ч")
+            if (work.note.isNotBlank()) appendLine("   Примечание: ${work.note}")
         }
-        appendLine("Итого записано работ: \${dayWorks.size} · трудозатраты \${formatHours(totalWorkHours)} ч")
+        appendLine("Итого записано работ: ${dayWorks.size} · трудозатраты ${formatHours(totalWorkHours)} ч")
         appendLine()
         appendLine("3. МАТЕРИАЛЫ, УКАЗАННЫЕ В ЗАПИСЯХ")
         if (materialTotals.isEmpty()) appendLine("Материалы не указаны.")
         else materialTotals.forEach { (key, quantity) ->
-            appendLine("• \${key.first}: \${formatHours(quantity)} \${key.second}")
+            appendLine("• ${key.first}: ${formatHours(quantity)} ${key.second}")
         }
         appendLine()
         appendLine("Примечание: объёмы материалов собраны из записей о работах. Это не подтверждённое складское списание.")
