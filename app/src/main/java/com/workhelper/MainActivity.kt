@@ -163,6 +163,94 @@ fun WorkHelperApp() {
         prefs.edit().putString("payments", arr.toString()).apply()
     }
 
+    fun buildBackupJson(): String {
+        val backup = JSONObject()
+        backup.put("format", "workhelper_backup")
+        backup.put("version", 1)
+        backup.put("created_at", System.currentTimeMillis())
+        backup.put("entries", JSONArray(prefs.getString("entries", "[]") ?: "[]"))
+        backup.put("shifts", JSONArray(prefs.getString("shifts", "[]") ?: "[]"))
+        backup.put("payments", JSONArray(prefs.getString("payments", "[]") ?: "[]"))
+        backup.put("work_records", JSONArray(prefs.getString("work_records", "[]") ?: "[]"))
+        backup.put("stock_items", JSONArray(prefs.getString("stock_items", "[]") ?: "[]"))
+        backup.put("hourly_rate", hourlyRate)
+        backup.put("marine_sounds_enabled", marineSoundsEnabled)
+        backup.put("cycle_enabled", cycleEnabled)
+        backup.put("cycle_work_days", cycleWorkDays)
+        backup.put("cycle_rest_days", cycleRestDays)
+        backup.put("cycle_start_date", cycleStartDate)
+        return backup.toString(2)
+    }
+
+    val backupExport = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val result = runCatching {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                    it.write(buildBackupJson())
+                } ?: error("Не удалось открыть файл для записи")
+            }
+            android.widget.Toast.makeText(context,
+                if (result.isSuccess) "Резервная копия сохранена" else "Ошибка сохранения копии",
+                android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    val backupImport = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val result = runCatching {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    ?: error("Не удалось прочитать файл")
+                val backup = JSONObject(raw)
+                require(backup.optString("format") == "workhelper_backup") { "Это не резервная копия WorkHelper" }
+                require(backup.optInt("version", 0) == 1) { "Неподдерживаемая версия копии" }
+                val entriesArray = backup.optJSONArray("entries") ?: error("В копии нет записей")
+                val shiftsArray = backup.optJSONArray("shifts") ?: error("В копии нет табеля")
+                val paymentsArray = backup.optJSONArray("payments") ?: error("В копии нет выплат")
+                val worksArray = backup.optJSONArray("work_records") ?: error("В копии нет журнала работ")
+                val stockArray = backup.optJSONArray("stock_items") ?: error("В копии нет склада")
+                val restoredRate = backup.optDouble("hourly_rate", HOURLY_RATE)
+                require(restoredRate > 0.0 && restoredRate <= 1000000.0) { "Некорректная часовая ставка" }
+                val restoredCycleStart = backup.optString("cycle_start_date", today())
+                require(validDate(restoredCycleStart)) { "Некорректная дата графика" }
+
+                entries = loadEntries(entriesArray.toString())
+                shifts = loadShifts(shiftsArray.toString())
+                payments = loadPayments(paymentsArray.toString())
+                workRecords = loadWorkRecords(worksArray.toString())
+                stockItems = loadStockItems(stockArray.toString())
+                hourlyRate = restoredRate
+                rateInput = restoredRate.toString()
+                marineSoundsEnabled = backup.optBoolean("marine_sounds_enabled", true)
+                cycleEnabled = backup.optBoolean("cycle_enabled", false)
+                cycleWorkDays = backup.optInt("cycle_work_days", 15).coerceIn(1, 90)
+                cycleRestDays = backup.optInt("cycle_rest_days", 15).coerceIn(1, 90)
+                cycleStartDate = restoredCycleStart
+
+                prefs.edit()
+                    .putString("entries", entriesArray.toString())
+                    .putString("shifts", shiftsArray.toString())
+                    .putString("payments", paymentsArray.toString())
+                    .putString("work_records", worksArray.toString())
+                    .putString("stock_items", stockArray.toString())
+                    .putFloat("hourly_rate", restoredRate.toFloat())
+                    .putBoolean("marine_sounds_enabled", marineSoundsEnabled)
+                    .putBoolean("cycle_enabled", cycleEnabled)
+                    .putInt("cycle_work_days", cycleWorkDays)
+                    .putInt("cycle_rest_days", cycleRestDays)
+                    .putString("cycle_start_date", cycleStartDate)
+                    .apply()
+            }
+            android.widget.Toast.makeText(context,
+                if (result.isSuccess) "Данные восстановлены из резервной копии"
+                else "Не удалось восстановить: ${result.exceptionOrNull()?.localizedMessage ?: "ошибка файла"}",
+                android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (!spoken.isNullOrBlank()) { assistantText = spoken; assistantCommand = parseVoiceCommand(spoken); assistantMessage = assistantCommand?.summary ?: "Не распознано" }
@@ -688,6 +776,24 @@ fun WorkHelperApp() {
                                     }
                                 }
                             } }
+                            Card { Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Backup,null,tint=MaterialTheme.colorScheme.secondary)
+                                    Spacer(Modifier.width(8.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Резервная копия",fontWeight=FontWeight.SemiBold)
+                                        Text("Сохрани табель, работы, выплаты и склад в один файл",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Button(onClick={backupExport.launch("WorkHelper_backup_${today().replace('.','_')}.json")},modifier=Modifier.fillMaxWidth()) {
+                                    Icon(Icons.Default.SaveAlt,null); Spacer(Modifier.width(8.dp)); Text("Создать резервную копию")
+                                }
+                                OutlinedButton(onClick={backupImport.launch(arrayOf("application/json","text/*"))},modifier=Modifier.fillMaxWidth()) {
+                                    Icon(Icons.Default.Restore,null); Spacer(Modifier.width(8.dp)); Text("Восстановить из файла")
+                                }
+                                Text("Храни копию отдельно от телефона. Восстановление заменит текущие данные приложения данными из выбранного файла.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            } }
+                            Spacer(Modifier.height(12.dp))
                             Spacer(Modifier.height(12.dp))
                             Card { Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                                 Row(verticalAlignment=Alignment.CenterVertically) {
