@@ -16,6 +16,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
@@ -204,18 +206,19 @@ fun WorkHelperApp() {
                 )
             },
             bottomBar = {
-                NavigationBar(modifier = Modifier.height(68.dp), containerColor = deepBlue, contentColor = seaTeal, windowInsets = WindowInsets(0)) {
+                NavigationBar(modifier = Modifier.height(76.dp), containerColor = androidx.compose.ui.graphics.Color(0xFF091F30), contentColor = seaTeal, windowInsets = WindowInsets(0)) {
                     listOf("Главная", "Табель", "Работы", "Склад").forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = tab == index, onClick = { tab = index },
                             icon = { Icon(when(index) { 0 -> Icons.Default.Home; 1 -> Icons.Default.Schedule; 2 -> Icons.Default.Construction; else -> Icons.Default.Inventory2 }, label) },
-                            label = { Text(label) }
+                            label = { Text(label, fontWeight = if (tab == index) FontWeight.SemiBold else FontWeight.Normal) },
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = seaNavy, selectedTextColor = seaTeal, indicatorColor = seaTeal, unselectedIconColor = steelBlue, unselectedTextColor = steelBlue)
                         )
                     }
                 }
             },
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp, vertical = 10.dp).then(if(tab != 2) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 14.dp).then(if(tab != 2) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
                 when(tab) {
                     0 -> {
                         val earnedAll = shifts.sumOf { it.hours * it.rate }
@@ -226,27 +229,35 @@ fun WorkHelperApp() {
                         val monthHours = shifts.filter { isInCurrentMonth(it.date) }.sumOf { it.hours }
 
                         Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
-                            Card(shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
-                                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                                    Surface(shape=RoundedCornerShape(12.dp), color=MaterialTheme.colorScheme.surfaceVariant) {
-                                        Box(Modifier.size(42.dp), contentAlignment=Alignment.Center) { Text("🧭", style=MaterialTheme.typography.titleLarge) }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                                    Text("ТВОЙ РАБОЧИЙ ПРОФИЛЬ", style=MaterialTheme.typography.labelSmall, color=seaTeal, fontWeight=FontWeight.Bold, letterSpacing=androidx.compose.ui.unit.TextUnit(1.2f, androidx.compose.ui.unit.TextUnitType.Sp))
+                                    Text("Добро пожаловать", style=MaterialTheme.typography.headlineSmall, fontWeight=FontWeight.Bold, color=androidx.compose.ui.graphics.Color(0xFFEAF7FA))
+                                    Text("Сводка твоей работы", style=MaterialTheme.typography.bodySmall, color=steelBlue)
+                                }
+                                Surface(shape=RoundedCornerShape(16.dp), color=androidx.compose.ui.graphics.Color(0xFF12394A)) {
+                                    Box(Modifier.size(52.dp), contentAlignment=Alignment.Center) { Text("⚓", style=MaterialTheme.typography.headlineMedium) }
+                                }
+                            }
+                            Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF12485A), androidx.compose.ui.graphics.Color(0xFF0B293D), androidx.compose.ui.graphics.Color(0xFF172B4A))), RoundedCornerShape(26.dp))) {
+                                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                                    Row(verticalAlignment=Alignment.CenterVertically) {
+                                        Text("ОСТАТОК К ПОЛУЧЕНИЮ", modifier=Modifier.weight(1f), style=MaterialTheme.typography.labelSmall, color=androidx.compose.ui.graphics.Color(0xFFB6D7DE), fontWeight=FontWeight.Bold, letterSpacing=androidx.compose.ui.unit.TextUnit(1f, androidx.compose.ui.unit.TextUnitType.Sp))
+                                        Icon(Icons.Default.AccountBalanceWallet, contentDescription=null, tint=seaTeal)
                                     }
-                                    Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                                        Text("СУДОВОЙ ЖУРНАЛ", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.secondary, fontWeight=FontWeight.Bold)
-                                        Text("Рабочая панель", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
-                                        Text("Время · работы · выплаты", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(money(kotlin.math.abs(balance)), style=MaterialTheme.typography.headlineLarge, fontWeight=FontWeight.ExtraBold, color=androidx.compose.ui.graphics.Color(0xFFF2FCFF))
+                                    Text(if(balance>=0) "Начислено ${money(earnedAll)}  ·  Выплачено ${money(paidAll)}" else "Выплачено больше начисленного", style=MaterialTheme.typography.bodySmall, color=androidx.compose.ui.graphics.Color(0xFFB6D7DE))
+                                    HorizontalDivider(color=androidx.compose.ui.graphics.Color(0x447DDCE0))
+                                    Row(horizontalArrangement=Arrangement.spacedBy(7.dp), verticalAlignment=Alignment.CenterVertically) {
+                                        Icon(Icons.Default.TrendingUp, contentDescription=null, tint=seaTeal, modifier=Modifier.size(16.dp))
+                                        Text("Финансовая сводка", style=MaterialTheme.typography.labelMedium, color=androidx.compose.ui.graphics.Color(0xFFD8F3F5))
                                     }
                                 }
                             }
-                            Text("Финансы", style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.Bold)
-                            Card(shape=RoundedCornerShape(20.dp)) {
-                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                                    Text("Остаток к получению", style=MaterialTheme.typography.labelMedium, color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(money(kotlin.math.abs(balance)), style=MaterialTheme.typography.headlineSmall, fontWeight=FontWeight.Bold, color=MaterialTheme.colorScheme.secondary)
-                                    Text(if(balance>=0) "Начислено ${money(earnedAll)} · Выплачено ${money(paidAll)}" else "Выплачено больше начисленного", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
+                            Row(verticalAlignment=Alignment.CenterVertically) {
+                                Text("Показатели", modifier=Modifier.weight(1f), style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
+                                Text("ЗА ВСЁ ВРЕМЯ", style=MaterialTheme.typography.labelSmall, color=steelBlue)
                             }
-                            Text("Показатели", style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.Bold)
                             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                 StatCard("Часов всего", formatHours(totalHours), Modifier.weight(1f))
                                 StatCard("За этот месяц", money(monthEarned), Modifier.weight(1f))
@@ -255,13 +266,19 @@ fun WorkHelperApp() {
                                 StatCard("Смен", shifts.size.toString(), Modifier.weight(1f))
                                 StatCard("Часов в месяце", formatHours(monthHours), Modifier.weight(1f))
                             }
-                            Text("Быстрые действия", style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.Bold)
-                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                FilledTonalButton(onClick={tab=1; shiftDate=today(); shiftHours=""; shiftNote=""; showShiftDialog=true}, modifier=Modifier.weight(1f)) {
-                                    Icon(Icons.Default.Schedule, null); Spacer(Modifier.width(6.dp)); Text("Новая смена")
+                            Text("Быстрые действия", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
+                            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                Card(Modifier.weight(1f).clickable { tab=1; shiftDate=today(); shiftHours=""; shiftNote=""; showShiftDialog=true }, shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=androidx.compose.ui.graphics.Color(0xFF12394A))) {
+                                    Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                        Icon(Icons.Default.AddAlarm, null, tint=seaTeal)
+                                        Column { Text("Новая смена", style=MaterialTheme.typography.labelLarge, fontWeight=FontWeight.Bold); Text("Записать часы", style=MaterialTheme.typography.labelSmall, color=steelBlue) }
+                                    }
                                 }
-                                FilledTonalButton(onClick={tab=2; workDate=today(); workVessel=""; workType=""; workMaterial=""; workQuantity=""; workUnit="м²"; workHours=""; workNote=""; showWorkDialog=true}, modifier=Modifier.weight(1f)) {
-                                    Icon(Icons.Default.Construction, null); Spacer(Modifier.width(6.dp)); Text("Записать работу")
+                                Card(Modifier.weight(1f).clickable { tab=2; workDate=today(); workVessel=""; workType=""; workMaterial=""; workQuantity=""; workUnit="м²"; workHours=""; workNote=""; showWorkDialog=true }, shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=androidx.compose.ui.graphics.Color(0xFF12394A))) {
+                                    Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                        Icon(Icons.Default.Construction, null, tint=seaTeal)
+                                        Column { Text("Записать работу", style=MaterialTheme.typography.labelLarge, fontWeight=FontWeight.Bold); Text("Добавить объём", style=MaterialTheme.typography.labelSmall, color=steelBlue) }
+                                    }
                                 }
                             }
                             Row(verticalAlignment=Alignment.CenterVertically) {
@@ -1078,10 +1095,11 @@ fun SummaryLine(label:String,value:String,emphasize:Boolean=false) {
 }
 @Composable
 fun StatCard(label:String,value:String,modifier:Modifier=Modifier) {
-    Card(modifier,shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.padding(horizontal = 11.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+    Card(modifier,shape=RoundedCornerShape(20.dp), colors=CardDefaults.cardColors(containerColor=androidx.compose.ui.graphics.Color(0xFF102F43)), elevation=CardDefaults.cardElevation(defaultElevation=2.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(label,style=MaterialTheme.typography.labelSmall,color=androidx.compose.ui.graphics.Color(0xFF9DB9C8))
+            Text(value,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,color=androidx.compose.ui.graphics.Color(0xFFEAF7FA), maxLines=1)
+            Box(Modifier.width(28.dp).height(3.dp).background(androidx.compose.ui.graphics.Color(0xFF35C6C8), RoundedCornerShape(2.dp)))
         }
     }
 }
