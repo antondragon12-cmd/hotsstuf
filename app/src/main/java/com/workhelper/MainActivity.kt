@@ -597,7 +597,39 @@ if(tab!=0)                         IconButton(onClick = { assistantText = ""; as
                         }
                     }
                     OutlinedButton(onClick={ tab=2; workDate=today(); workVessel=""; workType=""; workMaterial=""; workQuantity=""; workUnit="м²"; workHours=""; workNote=""; showWorkDialog=true },modifier=Modifier.fillMaxWidth()) { Text("Записать работу") }
-                    if(!hidden) {
+Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    FilledTonalButton(onClick={editingPaymentIndex=-1;paymentDate=today();paymentAmount="";paymentNote="";showPaymentDialog=true},modifier=Modifier.weight(1f)) {
+        Icon(Icons.Default.Payments,null); Spacer(Modifier.width(5.dp)); Text("Выплата")
+    }
+    OutlinedButton(onClick={rateInput=hourlyRate.toString(); showRateDialog=true},modifier=Modifier.weight(1f)) {
+        Icon(Icons.Default.Edit,null); Spacer(Modifier.width(5.dp)); Text("Ставка")
+    }
+}
+if(!hidden) {
+                        val weekEarned = shifts.filter { isInCurrentWeek(it.date) }.sumOf { it.hours * it.rate }
+ Text("Текущая неделя · ${money(weekEarned)}",style=MaterialTheme.typography.bodyMedium)
+                        if(payments.isNotEmpty()) {
+                            Spacer(Modifier.height(8.dp))
+                            Text("Последние выплаты", style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.SemiBold)
+                            payments.indices.reversed().forEach { index ->
+                                val p=payments[index]
+                                Card(shape=RoundedCornerShape(10.dp), modifier=Modifier.fillMaxWidth().padding(vertical=3.dp)) {
+                                    Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                                        Row(verticalAlignment=Alignment.CenterVertically) {
+                                            Text("${p.date}${if(p.note.isNotBlank()) " · ${p.note}" else ""}", Modifier.weight(1f), style=MaterialTheme.typography.bodySmall)
+                                            Text(money(p.amount), fontWeight=FontWeight.SemiBold)
+                                        }
+                                        Row(horizontalArrangement=Arrangement.End, modifier=Modifier.fillMaxWidth()) {
+                                            TextButton(onClick={
+                                                editingPaymentIndex=index; paymentDate=p.date; paymentAmount=p.amount.toString()
+                                                paymentNote=p.note; showPaymentDialog=true
+                                            }) { Icon(Icons.Default.Edit, null); Text("Изменить") }
+                                            TextButton(onClick={deletePaymentIndex=index}) { Icon(Icons.Default.Delete, null); Text("Удалить") }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         Text("За всё время · ${shifts.size} смен · ${formatHours(shifts.sumOf { it.hours })} ч",color=steelBlue)
                         if(entries.isNotEmpty()) EntryList(entries.takeLast(3).reversed())
                     }
@@ -613,17 +645,9 @@ if(tab!=0)                         IconButton(onClick = { assistantText = ""; as
                 }
                     }
                     1 -> {
-                        val earnedAll = shifts.sumOf { it.hours * it.rate }
-                        val paidAll = payments.sumOf { it.amount }
-                        val balance = earnedAll - paidAll
-                        val weekEarned = shifts.filter { isInCurrentWeek(it.date) }.sumOf { it.hours * it.rate }
                         Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
                             Text("Табель", Modifier.weight(1f),fontSize=24.sp,fontWeight=FontWeight.Bold)
-                            TextButton(onClick={rateInput=hourlyRate.toString(); showRateDialog=true}) {
-                                Text(money(hourlyRate)+" / ч")
-                                Spacer(Modifier.width(6.dp))
-                                Icon(Icons.Default.Edit,"Изменить ставку",Modifier.size(17.dp))
-                            }
+TextButton(onClick={showShiftCalendar=true;calendarMonth=today();selectedCalendarDate=today()}) { Icon(Icons.Default.Today,null); Text(" Сегодня") }
                         }
                         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                                 SegmentedButton(selected=showShiftCalendar,onClick={showShiftCalendar=true},shape=SegmentedButtonDefaults.itemShape(0,2)) { Text("Календарь") }
@@ -665,7 +689,6 @@ Text(parseDate(selectedCalendarDate)?.let { SimpleDateFormat("d MMMM, EEEE",Loca
                                         }
                                         Text("${formatHours(selectedShifts.sumOf { it.value.hours })} ч", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold, color=MaterialTheme.colorScheme.secondary)
                                     }
-                                    Text("Начислено: ${money(selectedShifts.sumOf { it.value.hours*it.value.rate })}", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
                                     if(cycleEnabled) {
                                         val planned = isPlannedWorkDay(selectedCalendarDate, cycleStartDate, cycleWorkDays, cycleRestDays)
                                         Text(if(planned) "По графику: рабочий день" else "По графику: выходной",
@@ -679,10 +702,9 @@ Text(parseDate(selectedCalendarDate)?.let { SimpleDateFormat("d MMMM, EEEE",Loca
                                         HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
                                         Row(verticalAlignment=Alignment.CenterVertically) {
                                             Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                                                Text("${formatHours(s.hours)} ч × ${money(s.rate)}", fontWeight=FontWeight.SemiBold)
+                                                Text("${formatHours(s.hours)} ч", fontWeight=FontWeight.SemiBold)
                                                 if(s.note.isNotBlank()) Text(s.note, style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
-                                            Text(money(s.hours*s.rate), fontWeight=FontWeight.Bold, color=MaterialTheme.colorScheme.secondary)
                                         }
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.End) {
                                             TextButton(onClick={
@@ -704,10 +726,9 @@ else shifts.indices.reversed().sortedByDescending { parseDate(shifts[it].date)?.
                                         Row(verticalAlignment=Alignment.CenterVertically) {
                                             Column(Modifier.weight(1f)) {
                                                 Text(s.date, fontWeight=FontWeight.SemiBold)
-                                                Text("${formatHours(s.hours)} ч × ${money(s.rate)}", style=MaterialTheme.typography.bodySmall)
+                                                Text("${formatHours(s.hours)} ч", style=MaterialTheme.typography.bodySmall)
                                                 if(s.note.isNotBlank()) Text(s.note, style=MaterialTheme.typography.bodySmall)
                                             }
-                                            Text(money(s.hours*s.rate), fontWeight=FontWeight.Bold, color=MaterialTheme.colorScheme.secondary)
                                         }
                                         Row(horizontalArrangement=Arrangement.End, modifier=Modifier.fillMaxWidth()) {
                                             TextButton(onClick={
@@ -735,42 +756,8 @@ Surface(shape=RoundedCornerShape(18.dp),color=deepBlue) {
                                 showCycleDialog=true
                             }) { Icon(Icons.Default.Tune, null); Text("Настроить") }
                         }
- HorizontalDivider()
- Row(verticalAlignment=Alignment.CenterVertically) {
-    Column(Modifier.weight(1f)) {
-        Text(if(balance>=0) "К получению за всё время" else "Переплата",color=steelBlue,style=MaterialTheme.typography.bodySmall)
-        Text(money(kotlin.math.abs(balance)),fontWeight=FontWeight.Bold,color=seaTeal,fontSize=21.sp)
-    }
-
-
-
- }
- Text("Начислено ${money(earnedAll)} · Выплачено ${money(paidAll)}",color=steelBlue,style=MaterialTheme.typography.bodySmall)
- Text("Текущая неделя · ${money(weekEarned)}",style=MaterialTheme.typography.bodyMedium)
  }
 }
-                        if(payments.isNotEmpty()) {
-                            Spacer(Modifier.height(8.dp))
-                            Text("Последние выплаты", style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.SemiBold)
-                            payments.indices.reversed().forEach { index ->
-                                val p=payments[index]
-                                Card(shape=RoundedCornerShape(10.dp), modifier=Modifier.fillMaxWidth().padding(vertical=3.dp)) {
-                                    Column(Modifier.fillMaxWidth().padding(10.dp)) {
-                                        Row(verticalAlignment=Alignment.CenterVertically) {
-                                            Text("${p.date}${if(p.note.isNotBlank()) " · ${p.note}" else ""}", Modifier.weight(1f), style=MaterialTheme.typography.bodySmall)
-                                            Text(money(p.amount), fontWeight=FontWeight.SemiBold)
-                                        }
-                                        Row(horizontalArrangement=Arrangement.End, modifier=Modifier.fillMaxWidth()) {
-                                            TextButton(onClick={
-                                                editingPaymentIndex=index; paymentDate=p.date; paymentAmount=p.amount.toString()
-                                                paymentNote=p.note; showPaymentDialog=true
-                                            }) { Icon(Icons.Default.Edit, null); Text("Изменить") }
-                                            TextButton(onClick={deletePaymentIndex=index}) { Icon(Icons.Default.Delete, null); Text("Удалить") }
-                                        }
-                                    }
-                                }
-                            }
-                        }
                     }
                     else -> {
                         if (tab == 2) {
@@ -1113,7 +1100,7 @@ Row(verticalAlignment=Alignment.CenterVertically) {
                 if (cmd != null && cmd.type in listOf("shift", "work", "payment")) TextButton(onClick = {
                     when (cmd.type) {
                         "shift" -> { tab=1; shiftDate=today(); shiftHours=cmd.number?.toString() ?: ""; shiftNote=""; editingShiftIndex=-1; showShiftDialog=true }
-                        "payment" -> { tab=1; paymentDate=today(); paymentAmount=cmd.number?.toString() ?: ""; paymentNote=""; editingPaymentIndex=-1; showPaymentDialog=true }
+                        "payment" -> { tab=0; paymentDate=today(); paymentAmount=cmd.number?.toString() ?: ""; paymentNote=""; editingPaymentIndex=-1; showPaymentDialog=true }
                         "work" -> { tab=2; workDate=today(); workVessel=""; workType=assistantText; workMaterial=""; workQuantity=cmd.number?.toString() ?: ""; workUnit=cmd.unit.ifBlank { "м²" }; workHours=""; workNote=""; editingWorkIndex=-1; showWorkDialog=true }
                     }
                     assistantOpen=false
@@ -1298,7 +1285,7 @@ Row(verticalAlignment=Alignment.CenterVertically) {
                     DatePickerButton("Дата смены", shiftDate) { shiftDate = it }
                     OutlinedTextField(value=shiftHours,onValueChange={shiftHours=it.replace(',', '.')},modifier=Modifier.fillMaxWidth(),label={Text("Отработано часов")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
                     OutlinedTextField(value=shiftNote,onValueChange={shiftNote=it},modifier=Modifier.fillMaxWidth(),label={Text("Примечание (необязательно)")},singleLine=true)
-                    Text("Начисление: ${money((shiftHours.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)*hourlyRate)}",color=MaterialTheme.colorScheme.secondary)
+                    if(tab!=1) Text("Начисление: ${money((shiftHours.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)*hourlyRate)}",color=MaterialTheme.colorScheme.secondary)
                 }
             },
             confirmButton={TextButton(onClick={
@@ -1384,7 +1371,6 @@ fun ShiftCalendar(
     val monthKey = SimpleDateFormat("MM.yyyy", Locale("ru")).format(monthCalendar.time)
     val monthShifts = shifts.filter { it.date.endsWith(".$monthKey") }
     val monthHours = monthShifts.sumOf { it.hours }
-    val monthEarned = monthShifts.sumOf { it.hours * it.rate }
 
 val swipe = Modifier.pointerInput(monthKey) {
     var distance = 0f
@@ -1408,7 +1394,7 @@ Surface(modifier=Modifier.fillMaxWidth().then(swipe),shape=RoundedCornerShape(22
             }
 Surface(shape=RoundedCornerShape(14.dp),color=Color(0xFF093540)) {
     Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
-        listOf("Смен" to monthShifts.size.toString(),"Часов" to formatHours(monthHours),"Начислено" to money(monthEarned)).forEachIndexed { index, pair ->
+        listOf("Смен" to monthShifts.size.toString(),"Часов" to formatHours(monthHours),"Часов за смену" to (if(monthShifts.isEmpty()) "—" else formatHours(monthHours/monthShifts.size)+" ч")).forEachIndexed { index, pair ->
             Column(Modifier.weight(if(index==2) 1.8f else 1f),horizontalAlignment=Alignment.CenterHorizontally) {
                 Text(pair.first,color=Color(0xFFB4CFD8),style=MaterialTheme.typography.labelMedium)
                 Text(pair.second,fontWeight=FontWeight.Bold,fontSize=if(pair.second.length>9) 15.sp else 18.sp,
