@@ -23,6 +23,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
@@ -206,6 +209,11 @@ private fun ShipLoadingOverlay() {
 fun WorkHelperApp() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("work_helper", 0) }
+    val feedback = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var motion by remember { mutableStateOf(prefs.getBoolean("home_motion",true)) }
+    var hidden by remember { mutableStateOf(prefs.getBoolean("home_hidden",false)) }
+    var homeMonth by remember { mutableStateOf(today()) }
+    var goalDraft by remember { mutableStateOf<String?>(null) }
     var entries by remember { mutableStateOf(loadEntries(prefs.getString("entries", "[]") ?: "[]")) }
     var shifts by remember { mutableStateOf(loadShifts(prefs.getString("shifts", "[]") ?: "[]")) }
     var payments by remember { mutableStateOf(loadPayments(prefs.getString("payments", "[]") ?: "[]")) }
@@ -402,12 +410,13 @@ fun WorkHelperApp() {
     }
 
     // Marine Premium 2.0 — единая палитра интерфейса
-    val seaNavy = androidx.compose.ui.graphics.Color(0xFF06131E)
-    val deepBlue = androidx.compose.ui.graphics.Color(0xFF0D2233)
-    val seaTeal = androidx.compose.ui.graphics.Color(0xFF4DD6D2)
-    val steelBlue = androidx.compose.ui.graphics.Color(0xFFB2CADA)
-    val surfaceRaised = androidx.compose.ui.graphics.Color(0xFF122C40)
-    val brightText = androidx.compose.ui.graphics.Color(0xFFF1FAFC)
+    val daytime = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) in 7..18
+    val seaNavy = if(daytime) Color(0xFF0B151D) else Color(0xFF070C11)
+    val deepBlue = if(daytime) Color(0xFF192B38) else Color(0xFF111D27)
+    val seaTeal = Color(0xFF52F1D0)
+    val steelBlue = Color(0xFFADC2CF)
+    val surfaceRaised = Color(0xFF1D3140)
+    val brightText = Color(0xFFF4FAFF)
 
     MaterialTheme(
         shapes = androidx.compose.material3.Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp)),
@@ -434,111 +443,179 @@ fun WorkHelperApp() {
             topBar = {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = androidx.compose.ui.graphics.Color(0xFF081B2A),
+containerColor = seaNavy,
                         titleContentColor = brightText,
                         actionIconContentColor = seaTeal
                     ),
                     title = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                        Surface(shape = RoundedCornerShape(14.dp), color = androidx.compose.ui.graphics.Color(0xFF12394A)) {
-                            Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
-Icon(Icons.Default.Anchor, null, tint = seaTeal)
-                            }
-                        }
+Icon(Icons.Default.Anchor,null,Modifier.size(32.dp),tint=seaTeal)
                         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
 Text("WorkHelper", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                         }
                     } },
                     actions = {
                         IconButton(onClick = { tab = 4 }) { Icon(Icons.Default.Settings, "Настройки") }
-                        IconButton(onClick = { assistantText = ""; assistantCommand = null; assistantMessage = "Скажи, что нужно сделать."; assistantOpen = true }) {
+if(tab!=0)                         IconButton(onClick = { assistantText = ""; assistantCommand = null; assistantMessage = "Скажи, что нужно сделать."; assistantOpen = true }) {
                             Icon(Icons.Default.Mic, "Морской помощник")
                         }
                     }
                 )
             },
             bottomBar = {
-                NavigationBar(containerColor = androidx.compose.ui.graphics.Color(0xFF071725), contentColor = seaTeal, tonalElevation = 0.dp) {
+                NavigationBar(containerColor = seaNavy, contentColor = seaTeal, tonalElevation = 0.dp) {
                     listOf("Главная", "Табель", "Работы", "Склад").forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = tab == index, onClick = { if (marineSoundsEnabled && tab != index) playMarineSound("sonar"); tab = index },
-                            icon = { Icon(when(index) { 0 -> Icons.Default.Home; 1 -> Icons.Default.Schedule; 2 -> Icons.Default.Construction; else -> Icons.Default.Inventory2 }, label) },
+                            icon = { Icon(when(index) { 0 -> Icons.Default.Home; 1 -> Icons.Default.CalendarMonth; 2 -> Icons.Default.Work; else -> Icons.Default.Inventory2 }, label) },
                             label = { Text(label, fontWeight = if (tab == index) FontWeight.SemiBold else FontWeight.Normal) },
-                            colors = NavigationBarItemDefaults.colors(selectedIconColor = seaNavy, selectedTextColor = seaTeal, indicatorColor = androidx.compose.ui.graphics.Color(0xFF4DD6D2), unselectedIconColor = androidx.compose.ui.graphics.Color(0xFF9EB6C5), unselectedTextColor = androidx.compose.ui.graphics.Color(0xFF9EB6C5))
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = seaTeal, selectedTextColor = seaTeal, indicatorColor = androidx.compose.ui.graphics.Color(0xFF113534), unselectedIconColor = androidx.compose.ui.graphics.Color(0xFF9EB6C5), unselectedTextColor = androidx.compose.ui.graphics.Color(0xFF9EB6C5))
                         )
                     }
                 }
             },
         ) { padding ->
-            Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(seaNavy, androidx.compose.ui.graphics.Color(0xFF0A2030), seaNavy))).padding(padding).padding(horizontal = 18.dp, vertical = 14.dp).then(if(tab != 2) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+            Column(Modifier.fillMaxSize().background(seaNavy).padding(padding).padding(horizontal = 14.dp, vertical = 8.dp).then(if(tab != 2) Modifier.verticalScroll(key(tab) { rememberScrollState() }) else Modifier)) {
                 when(tab) {
                     0 -> {
                         val earnedAll = shifts.sumOf { it.hours * it.rate }
                         val paidAll = payments.sumOf { it.amount }
                         val balance = earnedAll - paidAll
-                        val monthEarned = shifts.filter { isInCurrentMonth(it.date) }.sumOf { it.hours * it.rate }
-                        val totalHours = shifts.sumOf { it.hours }
-                        val monthHours = shifts.filter { isInCurrentMonth(it.date) }.sumOf { it.hours }
-
-                        Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
-Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF104B60), deepBlue)), RoundedCornerShape(24.dp))) {
-    androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
-        for (i in 0..6) {
-            val wave = androidx.compose.ui.graphics.Path()
-            val w = size.width
-            val h = size.height
-            val y = h * (0.32f + i * 0.045f)
-            wave.moveTo(w * 0.46f, y)
-            wave.cubicTo(w * 0.70f, y + h * 0.25f, w * 0.80f, y - h * 0.22f, w, y - h * 0.11f)
-            drawPath(wave, seaTeal.copy(alpha = 0.12f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()))
-        }
-    }
-                                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement=Arrangement.spacedBy(9.dp)) {
-                                    Row(verticalAlignment=Alignment.CenterVertically) {
-                                        Text(if (balance < 0) "Переплата" else "К получению", modifier=Modifier.weight(1f), style=MaterialTheme.typography.labelSmall, color=androidx.compose.ui.graphics.Color(0xFFB6D7DE), fontWeight=FontWeight.Bold, letterSpacing=androidx.compose.ui.unit.TextUnit(1f, androidx.compose.ui.unit.TextUnitType.Sp))
-                                        Icon(Icons.Default.AccountBalanceWallet, contentDescription=null, tint=seaTeal)
-                                    }
-                                    Text(money(kotlin.math.abs(balance)), style=MaterialTheme.typography.headlineLarge, fontWeight=FontWeight.ExtraBold, color=androidx.compose.ui.graphics.Color(0xFFF2FCFF))
-HorizontalDivider(color = brightText.copy(alpha = 0.16f))
-Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-    listOf("Начислено" to earnedAll, "Выплачено" to paidAll).forEach { (name, amount) ->
-        Column(Modifier.weight(1f)) {
-            Text(name, color = steelBlue, style = MaterialTheme.typography.bodySmall)
-            Text(money(amount), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium, color = brightText)
-        }
-    }
-}
-}
-}
-                            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                                Card(Modifier.weight(1f).clickable { tab=1; shiftDate=today(); shiftHours=""; shiftNote=""; showShiftDialog=true }, shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=androidx.compose.ui.graphics.Color(0xFF12394A))) {
-                                    Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                        Icon(Icons.Default.AddAlarm, null, tint=seaTeal)
-                                        Column { Text("Новая смена", style=MaterialTheme.typography.labelLarge, fontWeight=FontWeight.Bold); Text("Сегодня", style=MaterialTheme.typography.labelSmall, color=steelBlue) }
+                val monthKey = homeMonth.takeLast(7)
+                val period = shifts.filter { it.date.endsWith(".$monthKey") }
+                val hours = period.sumOf { it.hours }
+                val earned = period.sumOf { it.rate * it.hours }
+                val goalKey = "target_$monthKey"
+                var goal by remember(monthKey) { mutableLongStateOf(prefs.getLong(goalKey,0L)) }
+                val fraction = if(goal>0) (earned/goal).coerceIn(0.0,1.0).toFloat() else 0f
+                val fill by animateFloatAsState(fraction,tween(if(motion) 420 else 0),label="goal")
+                val animated by animateFloatAsState(balance.toFloat(),tween(if(motion) 450 else 0),label="balance")
+                fun price(amount:Double) = if(hidden) "••••" else money(amount)
+                val panel = RoundedCornerShape(20.dp)
+                val outline = androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF233745))
+                Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Surface(shape=panel,color=Color(0xFF042131),border=outline) {
+                        Box(Modifier.fillMaxWidth()) {
+                            val drift = if(motion) {
+                                val loop = rememberInfiniteTransition(label="ocean")
+                                val value by loop.animateFloat(-1f,1f,infiniteRepeatable(tween(4200),RepeatMode.Reverse),label="drift")
+                                value
+                            } else 0f
+                            Box(Modifier.matchParentSize(),contentAlignment=Alignment.CenterEnd) {
+                                androidx.compose.foundation.Image(
+                                    painter=androidx.compose.ui.res.painterResource(R.drawable.arctic),
+                                    contentDescription=null,contentScale=androidx.compose.ui.layout.ContentScale.Crop,
+                                    modifier=Modifier.fillMaxHeight().fillMaxWidth(.65f).graphicsLayer {
+                                        scaleX=1.05f; scaleY=1.05f
+                                        translationY=drift*size.height*.018f
+                                        translationX=-drift*size.width*.012f
+                                    })
+                            }
+                            Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
+                                0f to Color(0xFF031C2A),.37f to Color(0xFF031C2A),
+                                .57f to Color(0xCA031C2A),.79f to Color.Transparent)))
+                            Column(Modifier.fillMaxWidth().padding(16.dp,8.dp,12.dp,20.dp)) {
+                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                    Text(if(balance<0) "Переплата" else "К получению",fontWeight=FontWeight.SemiBold)
+                                    IconButton(onClick={ hidden=!hidden; prefs.edit().putBoolean("home_hidden",hidden).apply() }) {
+                                        Icon(if(hidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                            if(hidden) "Показать суммы" else "Скрыть суммы на главной")
                                     }
                                 }
-                                Card(Modifier.weight(1f).clickable { tab=2; workDate=today(); workVessel=""; workType=""; workMaterial=""; workQuantity=""; workUnit="м²"; workHours=""; workNote=""; showWorkDialog=true }, shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=androidx.compose.ui.graphics.Color(0xFF12394A))) {
-                                    Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                        Icon(Icons.Default.Construction, null, tint=seaTeal)
-                                        Column { Text("Работа", style=MaterialTheme.typography.labelLarge, fontWeight=FontWeight.Bold); Text("Добавить объём", style=MaterialTheme.typography.labelSmall, color=steelBlue) }
+                                val figure=price(kotlin.math.abs(if(animated==balance.toFloat()) balance else animated.toDouble()))
+                                Text(figure,fontSize=if(figure.length>9) 26.sp else 34.sp,lineHeight=38.sp,fontWeight=FontWeight.ExtraBold)
+                                Spacer(Modifier.height(14.dp))
+                                HorizontalDivider(Modifier.fillMaxWidth(.59f),color=Color(0x557AABBD))
+                                Spacer(Modifier.height(12.dp))
+                                Row(Modifier.fillMaxWidth(.72f),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                                    listOf("Начислено" to earnedAll,"Выплачено" to paidAll).forEach { (name,value) ->
+                                        Column(Modifier.weight(1f)) {
+                                            Text(name,color=steelBlue,fontSize=12.sp)
+                                            Text(price(value),fontSize=if(price(value).length>9) 13.sp else 15.sp,fontWeight=FontWeight.Bold)
+                                        }
                                     }
                                 }
                             }
-Text(SimpleDateFormat("LLLL yyyy", Locale("ru")).format(Date()).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-    StatCard("Отработано", formatHours(monthHours) + " ч", Modifier.weight(1f))
-    StatCard("Заработано", money(monthEarned), Modifier.weight(1f))
-}
-Text("За всё время", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-    StatCard("Смен", shifts.size.toString(), Modifier.weight(1f))
-    StatCard("Отработано", formatHours(totalHours) + " ч", Modifier.weight(1f))
-}
-                            Row(verticalAlignment=Alignment.CenterVertically) {
-                                Text("Последние записи", Modifier.weight(1f), style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.Bold)
-                                Text("${entries.size} всего", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            EntryList(entries.takeLast(3).reversed())
                         }
+                    }
+                    Row(horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                        Button(onClick={ editingShiftIndex=-1; shiftDate=today(); shiftHours=""; shiftNote=""; showShiftDialog=true },
+                            modifier=Modifier.weight(1f).heightIn(min=56.dp),shape=RoundedCornerShape(16.dp)) {
+                            Icon(Icons.Default.Add,null); Spacer(Modifier.width(7.dp))
+                            Text("Добавить смену",fontWeight=FontWeight.Bold,fontSize=17.sp)
+                        }
+                        FilledIconButton(onClick={ assistantText=""; assistantCommand=null; assistantMessage="Скажи, что нужно сделать."; assistantOpen=true },
+                            modifier=Modifier.size(56.dp),shape=RoundedCornerShape(16.dp),
+                            colors=IconButtonDefaults.filledIconButtonColors(containerColor=surfaceRaised,contentColor=brightText)) {
+                            Icon(Icons.Default.Mic,"Голосовой помощник")
+                        }
+                    }
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Text(SimpleDateFormat("LLLL yyyy",Locale("ru")).format(parseDate(homeMonth)?:Date()).replaceFirstChar { it.uppercase() },
+                            Modifier.weight(1f),fontSize=20.sp,fontWeight=FontWeight.Bold)
+                        IconButton({ homeMonth=shiftMonth(homeMonth,-1) }) { Icon(Icons.Default.ChevronLeft,"Предыдущий месяц") }
+                        IconButton({ homeMonth=shiftMonth(homeMonth,1) }) { Icon(Icons.Default.ChevronRight,"Следующий месяц") }
+                    }
+                    Surface(shape=panel,color=deepBlue,border=outline) {
+                        Column(Modifier.fillMaxWidth().padding(15.dp)) {
+                            Row {
+                                listOf(formatHours(hours)+" ч" to "Отработано",period.size.toString() to "Смен",price(hourlyRate) to "В час").forEach { (value,title) ->
+                                    Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
+                                        Text(value,fontWeight=FontWeight.Bold,fontSize=if(value.length>6) 17.sp else 22.sp)
+                                        Text(title,color=steelBlue,fontSize=13.sp)
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            HorizontalDivider()
+                            Column(Modifier.fillMaxWidth().clickable { goalDraft=if(goal==0L) "" else goal.toString() }.padding(top=13.dp)) {
+                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                    Text("Цель месяца",Modifier.weight(1f),fontWeight=FontWeight.Bold)
+                                    Text(if(goal==0L) "Задать" else if(hidden) "•••" else "${(fraction*100).toInt()}%",color=seaTeal,fontWeight=FontWeight.Bold)
+                                    Icon(Icons.Default.ChevronRight,null,tint=seaTeal)
+                                }
+                                if(goal>0 && !hidden) {
+                                    Spacer(Modifier.height(9.dp))
+                                    LinearProgressIndicator(progress={fill},modifier=Modifier.fillMaxWidth().height(8.dp),trackColor=Color(0xFF304954))
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Text(if(goal>0) price(earned)+" из "+price(goal.toDouble()) else "За месяц начислено "+price(earned),color=steelBlue,fontSize=13.sp)
+                            }
+                        }
+                    }
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Text("Последние смены",Modifier.weight(1f),fontWeight=FontWeight.Bold,fontSize=19.sp)
+                        TextButton(onClick={ calendarMonth=homeMonth; tab=1 }) { Text("Табель →") }
+                    }
+                    if(period.isEmpty()) Text("В этом месяце смен пока нет",color=steelBlue)
+                    period.asReversed().sortedByDescending { parseDate(it.date)?.time ?: 0L }.take(3).forEach { item ->
+                        Surface(shape=RoundedCornerShape(16.dp),color=deepBlue,border=outline) {
+                            Row(Modifier.fillMaxWidth().padding(13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)) {
+                                Surface(color=Color(0xFF093B40),shape=RoundedCornerShape(11.dp)) {
+                                    Icon(Icons.Default.Schedule,null,Modifier.padding(9.dp),tint=seaTeal)
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text(parseDate(item.date)?.let { SimpleDateFormat("d MMMM",Locale("ru")).format(it) }?:item.date,fontWeight=FontWeight.Bold)
+                                    Text(formatHours(item.hours)+" ч · "+price(item.rate)+"/ч",fontSize=12.sp,color=steelBlue)
+                                }
+                                Text(price(item.hours*item.rate),fontWeight=FontWeight.Bold,modifier=Modifier.widthIn(max=125.dp))
+                            }
+                        }
+                    }
+                    OutlinedButton(onClick={ tab=2; workDate=today(); workVessel=""; workType=""; workMaterial=""; workQuantity=""; workUnit="м²"; workHours=""; workNote=""; showWorkDialog=true },modifier=Modifier.fillMaxWidth()) { Text("Записать работу") }
+                    if(!hidden) {
+                        Text("За всё время · ${shifts.size} смен · ${formatHours(shifts.sumOf { it.hours })} ч",color=steelBlue)
+                        if(entries.isNotEmpty()) EntryList(entries.takeLast(3).reversed())
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+                goalDraft?.let { draft ->
+                    val target=draft.toLongOrNull() ?: 0L
+                    AlertDialog(onDismissRequest={goalDraft=null},title={Text("Цель на $monthKey")},
+                        text={ OutlinedTextField(value=draft,onValueChange={ v -> if(v.length<=9 && v.all { it.isDigit() }) goalDraft=v },
+                            label={Text("Начисления, ₽")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true) },
+                        confirmButton={TextButton(enabled=target>0,onClick={goal=target; prefs.edit().putLong(goalKey,target).apply(); goalDraft=null}){Text("Сохранить")}},
+                        dismissButton={TextButton(onClick={goalDraft=null}){Text("Отмена")}})
+                }
                     }
                     1 -> {
                         val earnedAll = shifts.sumOf { it.hours * it.rate }
@@ -938,6 +1015,10 @@ Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(androidx.comp
                             }
                             Spacer(Modifier.height(8.dp))
                             Card { Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+Row(verticalAlignment=Alignment.CenterVertically) {
+    Text("Анимации на главной", Modifier.weight(1f))
+    Switch(checked=motion,onCheckedChange={ motion=it; prefs.edit().putBoolean("home_motion",it).apply() })
+}
                                 Row(verticalAlignment=Alignment.CenterVertically) {
                                     Icon(Icons.Default.VolumeUp,null,tint=MaterialTheme.colorScheme.secondary)
                                     Spacer(Modifier.width(8.dp))
@@ -1260,6 +1341,7 @@ Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(androidx.comp
                     shifts=if(editingShiftIndex>=0) shifts.toMutableList().also { it[editingShiftIndex]=updated } else shifts+updated
                     editingShiftIndex=-1
                     saveShifts()
+feedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                     if (isNewShift && marineSoundsEnabled) playShipHorn()
                     showShiftDialog=false
                 }

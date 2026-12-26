@@ -10,13 +10,13 @@ android {
         applicationId = "com.workhelper"
         minSdk = 26
         targetSdk = 35
-        versionCode = 53
+        versionCode = 54
         versionName = "1.0"
     }
     buildTypes {
         getByName("debug") {
-            applicationIdSuffix = ".marine"
-            versionNameSuffix = "-marine"
+            applicationIdSuffix = ".premium"
+            versionNameSuffix = "-premium"
         }
     }
     compileOptions {
