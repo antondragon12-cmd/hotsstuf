@@ -251,6 +251,7 @@ fun WorkHelperApp() {
     var showShiftCalendar by remember { mutableStateOf(true) }
     var calendarMonth by remember { mutableStateOf(today()) }
     var selectedCalendarDate by remember { mutableStateOf(today()) }
+    var dayOpen by remember { mutableStateOf(false) }
     var cycleEnabled by remember { mutableStateOf(prefs.getBoolean("cycle_enabled", false)) }
     var cycleWorkDays by remember { mutableIntStateOf(prefs.getInt("cycle_work_days", 15)) }
     var cycleRestDays by remember { mutableIntStateOf(prefs.getInt("cycle_rest_days", 15)) }
@@ -665,7 +666,7 @@ TextButton(onClick={showShiftCalendar=true;calendarMonth=today();selectedCalenda
                                     shiftHours=""
                                     shiftNote=""
                                     editingShiftIndex=-1
-                                    showShiftDialog=true
+                                    if(shifts.any { it.date==date }) dayOpen=true else showShiftDialog=true
                                 },
 onMonthChange={ delta ->
     val next=shiftMonth(calendarMonth,delta)
@@ -678,44 +679,6 @@ onMonthChange={ delta ->
                                 cycleRestDays=cycleRestDays,
                                 cycleStartDate=cycleStartDate
                             )
-                            val selectedShifts = shifts.withIndex().filter { it.value.date==selectedCalendarDate }.reversed()
-Spacer(Modifier.height(10.dp))
-                            Card(shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
-                                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                                    Row(verticalAlignment=Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text("ВЫБРАННЫЙ ДЕНЬ", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.secondary, fontWeight=FontWeight.Bold)
-Text(parseDate(selectedCalendarDate)?.let { SimpleDateFormat("d MMMM, EEEE",Locale("ru")).format(it) } ?: selectedCalendarDate,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-                                        }
-                                        Text("${formatHours(selectedShifts.sumOf { it.value.hours })} ч", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold, color=MaterialTheme.colorScheme.secondary)
-                                    }
-                                    if(cycleEnabled) {
-                                        val planned = isPlannedWorkDay(selectedCalendarDate, cycleStartDate, cycleWorkDays, cycleRestDays)
-                                        Text(if(planned) "По графику: рабочий день" else "По графику: выходной",
-                                            style=MaterialTheme.typography.labelSmall,
-                                            color=if(planned) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    if (selectedShifts.isEmpty()) {
-                                        Text("На эту дату смен нет.", color=MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.bodySmall)
-                                    } else selectedShifts.forEach { indexed ->
-                                        val s=indexed.value
-                                        HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
-                                        Row(verticalAlignment=Alignment.CenterVertically) {
-                                            Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                                                Text("${formatHours(s.hours)} ч", fontWeight=FontWeight.SemiBold)
-                                                if(s.note.isNotBlank()) Text(s.note, style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                        }
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.End) {
-                                            TextButton(onClick={
-                                                editingShiftIndex=indexed.index; shiftDate=s.date; shiftHours=s.hours.toString()
-                                                shiftNote=s.note; showShiftDialog=true
-                                            }) { Icon(Icons.Default.Edit, null); Text("Изменить") }
-                                            TextButton(onClick={deleteShiftIndex=indexed.index}) { Icon(Icons.Default.Delete, null); Text("Удалить") }
-                                        }
-                                    }
-                                }
-                            }
                         } else {
                             Text("Все смены", style=MaterialTheme.typography.titleSmall, fontWeight=FontWeight.SemiBold)
                             if(shifts.isEmpty()) Text("Пока нет смен. Нажми «Добавить смену».", Modifier.padding(vertical=12.dp), color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1219,13 +1182,66 @@ Row(verticalAlignment=Alignment.CenterVertically) {
             }) { Text("Сохранить") }},
             dismissButton={TextButton(onClick={showRateDialog=false}) { Text("Отмена") }}
         )
+        if (dayOpen && !showShiftDialog && deleteShiftIndex < 0) {
+            val rows = shifts.withIndex().filter { it.value.date==selectedCalendarDate }.reversed()
+            AlertDialog(
+                onDismissRequest={dayOpen=false},
+                title={
+                    Column {
+                        Text(parseDate(selectedCalendarDate)?.let {
+                            SimpleDateFormat("d MMMM yyyy",Locale("ru")).format(it)
+                        } ?: selectedCalendarDate,fontWeight=FontWeight.Bold)
+                        Text("Смен: ${rows.size}  ·  Всего: ${formatHours(rows.sumOf { it.value.hours })} ч",
+                            style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
+                    }
+                },
+                text={
+                    Column(Modifier.fillMaxWidth().heightIn(max=360.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                        if(cycleEnabled) {
+                            val planned=isPlannedWorkDay(selectedCalendarDate, cycleStartDate, cycleWorkDays, cycleRestDays)
+                            Text(if(planned) "По графику: рабочий день" else "По графику: выходной")
+                        }
+                        rows.forEach { row ->
+                            val item=row.value
+                            HorizontalDivider()
+                            Text(formatHours(item.hours)+" ч",fontSize=20.sp,fontWeight=FontWeight.Bold)
+                            if(item.note.isNotBlank()) Text(item.note)
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                                TextButton(onClick={
+                                    editingShiftIndex=row.index
+                                    shiftDate=item.date
+                                    shiftHours=item.hours.toString()
+                                    shiftNote=item.note
+                                    showShiftDialog=true
+                                }) { Text("Изменить") }
+                                TextButton(onClick={deleteShiftIndex=row.index}) {
+                                    Text("Удалить",color=MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton={
+                    Button(onClick={
+                        editingShiftIndex=-1
+                        shiftDate=selectedCalendarDate
+                        shiftHours=""
+                        shiftNote=""
+                        showShiftDialog=true
+                    }) { Text("Добавить ещё") }
+                },
+                dismissButton={TextButton(onClick={dayOpen=false}) { Text("Закрыть") }}
+            )
+        }
         if(deleteShiftIndex >= 0) AlertDialog(
             onDismissRequest={deleteShiftIndex=-1},
             title={Text("Удалить смену?")},
-            text={Text("Смена и её начисление будут удалены из табеля.")},
+            text={val item=shifts[deleteShiftIndex]; Text("${item.date} · ${formatHours(item.hours)} ч. Удалить эту запись?")},
             confirmButton={TextButton(onClick={
                 shifts=shifts.filterIndexed { index, _ -> index!=deleteShiftIndex }
                 saveShifts()
+                if(shifts.none { it.date==selectedCalendarDate }) dayOpen=false
                 deleteShiftIndex=-1
             }) { Text("Удалить") }},
             dismissButton={TextButton(onClick={deleteShiftIndex=-1}) { Text("Отмена") }}
@@ -1283,6 +1299,7 @@ Row(verticalAlignment=Alignment.CenterVertically) {
             text={
                 Column(Modifier.fillMaxWidth().heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     DatePickerButton("Дата смены", shiftDate) { shiftDate = it }
+                    if(tab==1 && cycleEnabled) Text(if(isPlannedWorkDay(shiftDate, cycleStartDate, cycleWorkDays, cycleRestDays)) "По графику: рабочий день" else "По графику: выходной",style=MaterialTheme.typography.bodySmall)
                     OutlinedTextField(value=shiftHours,onValueChange={shiftHours=it.replace(',', '.')},modifier=Modifier.fillMaxWidth(),label={Text("Отработано часов")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
                     OutlinedTextField(value=shiftNote,onValueChange={shiftNote=it},modifier=Modifier.fillMaxWidth(),label={Text("Примечание (необязательно)")},singleLine=true)
                     if(tab!=1) Text("Начисление: ${money((shiftHours.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)*hourlyRate)}",color=MaterialTheme.colorScheme.secondary)
@@ -1294,6 +1311,11 @@ Row(verticalAlignment=Alignment.CenterVertically) {
                     val isNewShift = editingShiftIndex < 0
                     val updated=Shift(shiftDate,h,shiftNote.trim(),if(editingShiftIndex>=0) shifts[editingShiftIndex].rate else hourlyRate)
                     shifts=if(editingShiftIndex>=0) shifts.toMutableList().also { it[editingShiftIndex]=updated } else shifts+updated
+                    if(tab==1) {
+                        selectedCalendarDate=shiftDate
+                        calendarMonth=shiftDate
+                        dayOpen=false
+                    }
                     editingShiftIndex=-1
                     saveShifts()
 feedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
@@ -1484,7 +1506,7 @@ plannedWork -> Color(0xFF1E364E)
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick=onToday) { Text("Сегодня") }
             }
-Text("Нажми на дату, чтобы добавить смену",Modifier.align(Alignment.CenterHorizontally),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+Text("Нажми на дату, чтобы открыть смены",Modifier.align(Alignment.CenterHorizontally),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
