@@ -29,7 +29,10 @@ android {
     }
     buildFeatures { compose = true }
 }
+tasks.matching { it.name=="assembleDebug" }.configureEach { dependsOn("testDebugUnitTest") }
 dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     implementation("androidx.room:room-runtime:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")

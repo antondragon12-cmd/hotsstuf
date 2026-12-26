@@ -373,8 +373,8 @@ backup.put("options",settings)
         if (uri != null) {
 scope.launch {
             val result = runCatching {
-                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                    ?: error("Не удалось прочитать файл")
+                val raw = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    ?: error("Не удалось прочитать файл") }
                 val backup = JSONObject(raw)
                 require(backup.optString("format") == "workhelper_backup") { "Это не резервная копия WorkHelper" }
                 require(backup.optInt("version", 0) == 1) { "Неподдерживаемая версия копии" }
@@ -390,7 +390,7 @@ scope.launch {
 val data=journalKeys.associateWith{backup.getJSONArray(it).toString()}
 validateRows(data)
 val options=backup.optJSONObject("options")
-val targets=options?.keys()?.asSequence()?.filter{it.matches(Regex("target_[0-9]{2}[.][0-9]{4}"))}?.associateWith{ options.getLong(it).also { goal-> require(goal in 1L..999999999L) } }
+val targets=options?.keys()?.asSequence()?.filter{it.matches(Regex("target_[0-9]{2}[.][0-9]{4}"))}?.associateWith{ requireNotNull(options).getLong(it).also { goal-> require(goal in 1L..999999999L) } }
 val done=kotlinx.coroutines.CompletableDeferred<Unit>()
 Journal.save(context.applicationContext,data){e->if(e==null) done.complete(Unit) else done.completeExceptionally(e)}
 done.await()
@@ -1060,14 +1060,23 @@ OutlinedButton(onClick={recovery=true},modifier=Modifier.fillMaxWidth()) {
                                     Spacer(Modifier.width(8.dp))
                                     Column(Modifier.weight(1f)) { Text("Отчёты Excel",fontWeight=FontWeight.SemiBold);Text("Табель, работы, выплаты и склад",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
                                 }
-                                Button(onClick={shareExcelReport(context,shifts,workRecords,payments,stockItems)},modifier=Modifier.fillMaxWidth()) {
+                                var reportPay by remember { mutableStateOf(false) }
+var reportStock by remember { mutableStateOf(false) }
+var reportMonth by remember { mutableStateOf(false) }
+Row(verticalAlignment=Alignment.CenterVertically){Checkbox(reportMonth,{reportMonth=it});Text("Только "+homeMonth.takeLast(7)+" · месяц с главной")}
+Row(verticalAlignment=Alignment.CenterVertically){Checkbox(reportPay,{reportPay=it});Text("Включить ставку и выплаты")}
+Row(verticalAlignment=Alignment.CenterVertically){Checkbox(reportStock,{reportStock=it});Text("Включить текущие остатки")}
+Button(onClick={
+    fun matches(d:String)=!reportMonth || d.takeLast(7)==homeMonth.takeLast(7)
+    shareExcelReport(context,shifts.filter{matches(it.date)}, workRecords.filter{matches(it.date)},payments.filter{matches(it.date)},stockItems,reportPay,reportStock)
+},modifier=Modifier.fillMaxWidth()) {
                                     Icon(Icons.Default.Share,null);Spacer(Modifier.width(8.dp));Text("Сформировать и поделиться")
                                 }
                                 Text("Отчёт откроется в Excel или совместимом приложении. Можно отправить его через Telegram, почту и другие приложения.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                             } }
                             Spacer(Modifier.height(12.dp))
                             Card { Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                                Text("Рабочий помощник",fontWeight=FontWeight.SemiBold)
+                                Text("WorkHelper 4.0",fontWeight=FontWeight.SemiBold)
                                 Text("Судовой журнал · Личный учёт",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                             } }
                         }
@@ -1380,8 +1389,8 @@ if(shifts.any{it.date==shiftDate}) Text("На эту дату уже запис�
             },
             confirmButton={TextButton(onClick={
                 val h=shiftHours.toDoubleOrNull()
-val used=shifts.filterIndexed{i,item->i!=editingShiftIndex && item.date==shiftDate}.sumOf{it.hours}
-                if(validDate(shiftDate) && h!=null && h>0 && h+used<=24.00000001) {
+
+                if(validDate(shiftDate) && h!=null && fitsDay(shifts,shiftDate,editingShiftIndex,h)) {
                     val isNewShift = editingShiftIndex < 0
                     val updated=Shift(shiftDate,h,shiftNote.trim(),if(editingShiftIndex>=0) shifts[editingShiftIndex].rate else (timerRate ?: hourlyRate))
                     shifts=if(editingShiftIndex>=0) shifts.toMutableList().also { it[editingShiftIndex]=updated } else shifts+updated
@@ -1795,8 +1804,15 @@ private fun playShipHorn() {
 
 fun parseVoiceCommand(raw: String): VoiceCommand {
     val t = raw.lowercase(Locale("ru")).replace("ё","е")
-    val n = Regex("""(\d+(?:[,.]\d+)?)""").find(t)?.value?.replace(',','.')?.toDoubleOrNull()
-    val unit = when { t.contains("погон") -> "пог. м"; t.contains("сегмент") -> "сегм."; t.contains("штук") -> "шт."; else -> "м²" }
+    val digits=t.replace(Regex("""(?<=\d)[\s\u00A0\u202F]+(?=\d{3}(?!\d))"""),"")
+    val matches=Regex("""(?<!\d)\d+(?:[,.]\d+)?(?![\dа-яa-z])""").findAll(digits).toList()
+    val duration=Regex("""(\d+(?:[,.]\d+)?)\s*(?:час[а-я]*|ч\b)(?:\s*(\d{1,2})\s*мин[а-я]*)?""").find(digits)
+    val n=if(duration!=null && ("смен" in t || "отработал" in t)){
+        val h=duration.groupValues[1].replace(',','.').toDoubleOrNull()
+        val mins=duration.groupValues[2].toIntOrNull() ?: 0
+        if(h!=null && mins<60) h+mins/60.0 else null
+    } else matches.singleOrNull()?.value?.replace(',','.')?.toDoubleOrNull()
+    val unit = when { t.contains("погон") || t.contains("метров") && !t.contains("квадрат") -> "пог. м"; t.contains("сегмент") -> "сегм."; t.contains("штук") -> "шт."; else -> "м²" }
     return when {
         listOf("остаток","осталось получить","баланс").any { t.contains(it) } -> VoiceCommand("query",unit="balance",summary="Проверяю остаток по табелю.")
         listOf("заработал за месяц","начислено за месяц","доход за месяц").any { t.contains(it) } -> VoiceCommand("query",unit="month",summary="Считаю начисления за месяц.")
@@ -1940,33 +1956,71 @@ private fun shareDailyWorkReport(
     context.startActivity(Intent.createChooser(send, "Поделиться рабочим отчётом"))
 }
 
-private fun shareExcelReport(context: android.content.Context, shifts: List<Shift>, works: List<WorkRecord>, payments: List<Payment>, stock: List<StockItem>) {
+internal fun writeWorkbook(file:File,tables:List<Pair<String,List<List<Any>>>>){
+    val ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    val rel="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    val pkg="http://schemas.openxmlformats.org/package/2006/relationships"
+    val mime="application/vnd.openxmlformats-officedocument.spreadsheetml"
+    java.util.zip.ZipOutputStream(file.outputStream().buffered()).use { zip ->
+        fun part(path:String,xml:String){
+            zip.putNextEntry(java.util.zip.ZipEntry(path))
+            zip.write(xml.toByteArray(Charsets.UTF_8))
+            zip.closeEntry()
+        }
+        val ids=1..tables.size
+        part("[Content_Types].xml","""<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="$mime.sheet.main+xml"/>"""+ids.joinToString(""){"""<Override PartName="/xl/worksheets/sheet$it.xml" ContentType="$mime.worksheet+xml"/>"""}+"</Types>")
+        part("_rels/.rels","""<Relationships xmlns="$pkg"><Relationship Id="rId1" Type="$rel/officeDocument" Target="xl/workbook.xml"/></Relationships>""")
+        part("xl/workbook.xml","""<workbook xmlns="$ns" xmlns:r="$rel"><sheets>"""+ids.joinToString(""){"""<sheet name="${tables[it-1].first}" sheetId="$it" r:id="rId$it"/>"""}+"</sheets></workbook>")
+        part("xl/_rels/workbook.xml.rels","""<Relationships xmlns="$pkg">"""+ids.joinToString(""){"""<Relationship Id="rId$it" Type="$rel/worksheet" Target="worksheets/sheet$it.xml"/>"""}+"</Relationships>")
+        for(i in ids){
+            val rows=tables[i-1].second
+            val xml=buildString {
+                append("""<worksheet xmlns="$ns"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>""")
+                rows.first().indices.forEach { j->
+                    val width=(rows.maxOf{it[j].toString().length}+4).coerceIn(15,54)
+                    append("""<col min="${j+1}" max="${j+1}" width="$width" customWidth="1"/>""")
+                }
+                append("</cols><sheetData>")
+                rows.forEachIndexed { index,row->
+                    append("""<row r="${index+1}">""")
+                    row.forEachIndexed { j,cell->
+                        val addr=('A'+j).toString()+(index+1)
+                        if(cell is Number) append("""<c r="$addr"><v>$cell</v></c>""")
+                        else append("""<c r="$addr" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(cell.toString().filter{it>=' ' || it=='\n'})}</t></is></c>""")
+                    }
+                    append("</row>")
+                }
+                append("</sheetData></worksheet>")
+            }
+            part("xl/worksheets/sheet$i.xml",xml)
+        }
+    }
+}
+
+private fun shareExcelReport(context: android.content.Context, shifts: List<Shift>, works: List<WorkRecord>, payments: List<Payment>, stock: List<StockItem>, finance:Boolean, includeStock:Boolean) {
     runCatching {
-        fun sheet(name: String, rows: List<List<String>>): String {
-            val body=rows.joinToString("") { row -> "<Row>" + row.joinToString("") { cell -> "<Cell><Data ss:Type=\"String\">${xmlEscape(cell)}</Data></Cell>" } + "</Row>" }
-            return "<Worksheet ss:Name=\"${xmlEscape(name)}\"><Table>$body</Table></Worksheet>"
-        }
-        val earned=shifts.sumOf { it.hours*it.rate }
-        val paid=payments.sumOf { it.amount }
-        val sheets=buildString {
-            append(sheet("Сводка",listOf(listOf("Показатель","Значение"),listOf("Начислено, ₽",money(earned)),listOf("Выплачено, ₽",money(paid)),listOf("Остаток, ₽",money(earned-paid)),listOf("Часов",formatHours(shifts.sumOf { it.hours })),listOf("Записей работ",works.size.toString()))))
-            append(sheet("Табель",listOf(listOf("Дата","Часы","Ставка, ₽/ч","Начислено, ₽","Примечание"))+shifts.map { listOf(it.date,formatHours(it.hours),formatHours(it.rate),formatHours(it.hours*it.rate),it.note) }))
-            append(sheet("Работы",listOf(listOf("Дата","Судно / помещение","Вид работ","Материал","Объём","Ед.","Часы","Примечание"))+works.map { listOf(it.date,it.vessel,it.workType,it.material,formatHours(it.quantity),it.unit,formatHours(it.hours),it.note) }))
-            append(sheet("Выплаты",listOf(listOf("Дата","Сумма, ₽","Примечание"))+payments.map { listOf(it.date,formatHours(it.amount),it.note) }))
-            append(sheet("Склад",listOf(listOf("Материал","Остаток","Ед.","Минимум","Примечание"))+stock.map { listOf(it.name,formatHours(it.quantity),it.unit,formatHours(it.minimum),it.note) }))
-        }
-        val xml="<?xml version=\"1.0\" encoding=\"UTF-8\"?><?mso-application progid=\"Excel.Sheet\"?><Workbook xmlns=\"urn:schemas-microsoft-com:office:spreadsheet\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\" xmlns:ss=\"urn:schemas-microsoft-com:office:spreadsheet\">$sheets</Workbook>"
-        val dir=File(context.cacheDir,"reports").apply { mkdirs() }
-        val file=File(dir,"Рабочий_отчёт_${today().replace('.','_')}.xls")
-        FileOutputStream(file).use { it.write(xml.toByteArray(Charsets.UTF_8)) }
+        val earned=shifts.sumOf{it.hours*it.rate}
+        val paid=payments.sumOf{it.amount}
+        val tables=mutableListOf<Pair<String,List<List<Any>>>>()
+        if(finance) tables+="Сводка" to listOf(listOf("Показатель","Значение"),listOf("Начислено, ₽",earned),listOf("Выплачено, ₽",paid),listOf("Остаток, ₽",earned-paid),listOf("Часов",shifts.sumOf{it.hours}))
+        if(finance) tables+="Табель" to (listOf(listOf("Дата","Часы","Ставка, ₽/ч","Начислено, ₽","Примечание"))+shifts.map{listOf(it.date,it.hours,it.rate,it.rate*it.hours,it.note)})
+        else tables+="Табель" to (listOf(listOf("Дата","Часы"))+shifts.map{listOf(it.date,it.hours)})
+        tables+="Работы" to (listOf(listOf("Дата","Судно","Работа","Материал","Объём","Ед.","Часы","Примечание"))+works.map{listOf(it.date,it.vessel,it.workType,it.material,it.quantity,it.unit,it.hours,it.note)})
+        if(finance) tables+="Выплаты" to (listOf(listOf("Дата","Сумма, ₽","Примечание"))+payments.map{listOf(it.date,it.amount,it.note)})
+        if(includeStock) tables+="Склад" to (listOf(listOf("Материал","Остаток","Ед.","Минимум","Примечание"))+stock.map{listOf(it.name,it.quantity,it.unit,it.minimum,it.note)})
+        val dir=File(context.cacheDir,"reports").apply{mkdirs()}
+        val file=File(dir,"WorkHelper_${System.currentTimeMillis()}.xlsx")
+        writeWorkbook(file,tables)
         val uri=FileProvider.getUriForFile(context,"${context.packageName}.fileprovider",file)
         val send=Intent(Intent.ACTION_SEND).apply {
-            type="application/vnd.ms-excel"
+            type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             putExtra(Intent.EXTRA_STREAM,uri)
-            putExtra(Intent.EXTRA_SUBJECT,"Рабочий отчёт за ${today()}")
-            putExtra(Intent.EXTRA_TEXT,"Отчёт из приложения «Рабочий помощник».")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(Intent.createChooser(send,"Поделиться отчётом Excel"))
-    }.onFailure { android.widget.Toast.makeText(context,"Не удалось создать отчёт: ${it.localizedMessage ?: "ошибка"}",android.widget.Toast.LENGTH_LONG).show() }
+    }.onFailure {android.widget.Toast.makeText(context,"Не удалось создать отчёт: "+it.localizedMessage,android.widget.Toast.LENGTH_LONG).show()}
+}
+internal fun fitsDay(rows:List<Shift>,date:String,edit:Int,hours:Double):Boolean {
+    val used=rows.filterIndexed{i,item-> i!=edit && item.date==date}.sumOf{it.hours}
+    return hours>0 && hours+used<=24.00000001
 }
