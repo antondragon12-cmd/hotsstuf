@@ -42,7 +42,7 @@ internal fun IcebreakerScene(motion: Boolean, modifier: Modifier = Modifier) {
                     viewport[0]?.setInViewport(rect.width > 0 && rect.height > 0)
                 },
                 factory = { context -> IcebreakerLoopView(context).also { viewport[0] = it } },
-                update = { viewport = it }
+                update = { viewport[0] = it }
             )
         }
     }
