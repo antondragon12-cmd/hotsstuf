@@ -787,92 +787,107 @@ Surface(shape=RoundedCornerShape(18.dp),color=deepBlue) {
                             val filteredHours = filteredWork.sumOf { it.value.hours }
                             val groupedWork = filteredWork.groupBy { it.value.date }.toList().sortedByDescending { parseDate(it.first)?.time ?: 0L }
                             val availableUnits = listOf("Все единицы") + workRecords.map { it.unit }.distinct().sorted()
-                            Card(
-                                modifier=Modifier.fillMaxWidth(),
-                                shape=RoundedCornerShape(22.dp),
-                                colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)
+                            // Keep the entire journal scrollable even when totals fill the screen.
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize().consumeWindowInsets(padding).imePadding(),
+                                verticalArrangement = Arrangement.spacedBy(7.dp),
+                                contentPadding = PaddingValues(bottom = 16.dp)
                             ) {
-                                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                                    Surface(shape=RoundedCornerShape(15.dp), color=MaterialTheme.colorScheme.surfaceVariant) {
-                                        Box(Modifier.size(48.dp), contentAlignment=Alignment.Center) { Text("⚓", style=MaterialTheme.typography.headlineMedium) }
-                                    }
-                                    Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                                        Text("ЖУРНАЛ МОНТАЖА", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.secondary, fontWeight=FontWeight.Bold)
-                                        Text("Выполненные работы", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
-                                        Text("Объёмы · материалы · время", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    FilledTonalButton(onClick={
-                                        editingWorkIndex=-1; workDate=today(); workVessel=""; workType=""; workMaterial=""
-                                        workQuantity=""; workUnit="м²"; workHours=""; workNote=""; showWorkDialog=true
-                                    }) { Icon(Icons.Default.Add, null); Text("Запись") }
-                                }
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            OutlinedButton(
-                                onClick={dailyReportDate=today(); showDailyReportDialog=true},
-                                modifier=Modifier.fillMaxWidth()
-                            ) {
-                                Icon(Icons.Default.Description, null)
-                                Spacer(Modifier.width(8.dp))
-                                Text("Сформировать отчёт за день")
-                            }
-                            Spacer(Modifier.height(10.dp))
-                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                StatCard("Записей", filteredWork.size.toString(), Modifier.weight(1f))
-                                StatCard("Часов", formatHours(filteredHours), Modifier.weight(1f))
-                            }
-                            if (filteredTotals.isNotEmpty()) {
-                                Spacer(Modifier.height(8.dp))
-                                Card(shape=RoundedCornerShape(14.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
-                                    Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                                        Text("ОБЪЁМ ЗА ВЫБРАННЫЙ ПЕРИОД", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.secondary, fontWeight=FontWeight.Bold)
-                                        filteredTotals.forEach { (unit, total) ->
-                                            Row(verticalAlignment=Alignment.CenterVertically) {
-                                                Text(unit, Modifier.weight(1f), style=MaterialTheme.typography.bodySmall)
-                                                Text(formatHours(total), fontWeight=FontWeight.Bold)
+                                item(key = "work_summary") {
+                                    Column(Modifier.fillMaxWidth()) {
+                                        Card(
+                                            modifier=Modifier.fillMaxWidth(),
+                                            shape=RoundedCornerShape(22.dp),
+                                            colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)
+                                        ) {
+                                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                                                Surface(shape=RoundedCornerShape(15.dp), color=MaterialTheme.colorScheme.surfaceVariant) {
+                                                    Box(Modifier.size(48.dp), contentAlignment=Alignment.Center) { Text("⚓", style=MaterialTheme.typography.headlineMedium) }
+                                                }
+                                                Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                                                    Text("ЖУРНАЛ МОНТАЖА", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.secondary, fontWeight=FontWeight.Bold)
+                                                    Text("Выполненные работы", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
+                                                    Text("Объёмы · материалы · время", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                                FilledTonalButton(onClick={
+                                                    editingWorkIndex=-1; workDate=today(); workVessel=""; workType=""; workMaterial=""
+                                                    workQuantity=""; workUnit="м²"; workHours=""; workNote=""; showWorkDialog=true
+                                                }) { Icon(Icons.Default.Add, null); Text("Запись") }
+                                            }
+                                        }
+                                        Spacer(Modifier.height(8.dp))
+                                        OutlinedButton(
+                                            onClick={dailyReportDate=today(); showDailyReportDialog=true},
+                                            modifier=Modifier.fillMaxWidth()
+                                        ) {
+                                            Icon(Icons.Default.Description, null)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Сформировать отчёт за день")
+                                        }
+                                        Spacer(Modifier.height(10.dp))
+                                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                            StatCard("Записей", filteredWork.size.toString(), Modifier.weight(1f))
+                                            StatCard("Часов", formatHours(filteredHours), Modifier.weight(1f))
+                                        }
+                                        if (filteredTotals.isNotEmpty()) {
+                                            Spacer(Modifier.height(8.dp))
+                                            Card(shape=RoundedCornerShape(14.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
+                                                Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                                    Text("ОБЪЁМ ЗА ВЫБРАННЫЙ ПЕРИОД", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.secondary, fontWeight=FontWeight.Bold)
+                                                    filteredTotals.forEach { (unit, total) ->
+                                                        Row(verticalAlignment=Alignment.CenterVertically) {
+                                                            Text(unit, Modifier.weight(1f), style=MaterialTheme.typography.bodySmall)
+                                                            Text(formatHours(total), fontWeight=FontWeight.Bold)
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     }
                                 }
-                            }
-                            Spacer(Modifier.height(9.dp))
-                            OutlinedTextField(
-                                value=workSearch, onValueChange={workSearch=it}, modifier=Modifier.fillMaxWidth(),
-                                singleLine=true, label={Text("Поиск: судно, работа, материал")},
-                                leadingIcon={Icon(Icons.Default.Search,null)},
-                                trailingIcon={if(workSearch.isNotBlank()) IconButton(onClick={workSearch=""}) { Icon(Icons.Default.Close,"Очистить") }}
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                                listOf("Все","Сегодня","Неделя","Месяц").forEach { period ->
-                                    FilterChip(selected=workPeriod==period, onClick={workPeriod=period}, label={Text(period)})
-                                }
-                            }
-                            var unitMenuExpanded by remember { mutableStateOf(false) }
-                            Box {
-                                OutlinedButton(onClick={unitMenuExpanded=true}) {
-                                    Icon(Icons.Default.FilterList,null); Spacer(Modifier.width(6.dp)); Text(workUnitFilter)
-                                }
-                                DropdownMenu(expanded=unitMenuExpanded, onDismissRequest={unitMenuExpanded=false}) {
-                                    availableUnits.forEach { unit ->
-                                        DropdownMenuItem(text={Text(unit)}, onClick={workUnitFilter=unit;unitMenuExpanded=false})
+                                item(key = "work_filters") {
+                                    Column(Modifier.fillMaxWidth()) {
+                                        OutlinedTextField(
+                                            value=workSearch, onValueChange={workSearch=it}, modifier=Modifier.fillMaxWidth(),
+                                            singleLine=true, label={Text("Поиск: судно, работа, материал")},
+                                            leadingIcon={Icon(Icons.Default.Search,null)},
+                                            trailingIcon={if(workSearch.isNotBlank()) IconButton(onClick={workSearch=""}) { Icon(Icons.Default.Close,"Очистить") }}
+                                        )
+                                        Spacer(Modifier.height(6.dp))
+                                        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                                            listOf("Все","Сегодня","Неделя","Месяц").forEach { period ->
+                                                FilterChip(selected=workPeriod==period, onClick={workPeriod=period}, label={Text(period)})
+                                            }
+                                        }
+                                        var unitMenuExpanded by remember { mutableStateOf(false) }
+                                        Box {
+                                            OutlinedButton(onClick={unitMenuExpanded=true}) {
+                                                Icon(Icons.Default.FilterList,null); Spacer(Modifier.width(6.dp)); Text(workUnitFilter)
+                                            }
+                                            DropdownMenu(expanded=unitMenuExpanded, onDismissRequest={unitMenuExpanded=false}) {
+                                                availableUnits.forEach { unit ->
+                                                    DropdownMenuItem(text={Text(unit)}, onClick={workUnitFilter=unit;unitMenuExpanded=false})
+                                                }
+                                            }
+                                        }
+                                        Spacer(Modifier.height(7.dp))
+                                        Row(verticalAlignment=Alignment.CenterVertically) {
+                                            Text("Журнал операций", Modifier.weight(1f), style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.Bold)
+                                            Text("${filteredWork.size} из ${workRecords.size}", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
                                     }
                                 }
-                            }
-                            Spacer(Modifier.height(7.dp))
-                            Row(verticalAlignment=Alignment.CenterVertically) {
-                                Text("Журнал операций", Modifier.weight(1f), style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.Bold)
-                                Text("${filteredWork.size} из ${workRecords.size}", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            if (filteredWork.isEmpty()) {
-                                Card(shape=RoundedCornerShape(16.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
-                                    Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                                        Text("🛳️", style=MaterialTheme.typography.displaySmall)
-                                        Text(if(workRecords.isEmpty()) "Журнал пока пуст" else "Ничего не найдено", fontWeight=FontWeight.Bold, style=MaterialTheme.typography.titleMedium)
-                                        Text(if(workRecords.isEmpty()) "Добавь первую запись о монтаже изоляции." else "Измени поиск или фильтры, чтобы увидеть записи.", color=MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.bodySmall)
+                                if (filteredWork.isEmpty()) {
+                                    item(key = "work_empty") {
+                                        Card(shape=RoundedCornerShape(16.dp), colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
+                                            Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                                                Text("🛳️", style=MaterialTheme.typography.displaySmall)
+                                                Text(if(workRecords.isEmpty()) "Журнал пока пуст" else "Ничего не найдено", fontWeight=FontWeight.Bold, style=MaterialTheme.typography.titleMedium)
+                                                Text(if(workRecords.isEmpty()) "Добавь первую запись о монтаже изоляции." else "Измени поиск или фильтры, чтобы увидеть записи.", color=MaterialTheme.colorScheme.onSurfaceVariant, style=MaterialTheme.typography.bodySmall)
+                                            }
+                                        }
                                     }
                                 }
-                            } else LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp), modifier=Modifier.weight(1f)) {
                                 groupedWork.forEach { (date, records) ->
                                     item(key="work_date_${date}") {
                                         Text(date, Modifier.fillMaxWidth().padding(top=5.dp, bottom=1.dp), style=MaterialTheme.typography.labelMedium, color=MaterialTheme.colorScheme.secondary, fontWeight=FontWeight.Bold)
