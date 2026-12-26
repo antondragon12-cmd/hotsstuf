@@ -525,20 +525,11 @@ if(tab!=0)                         IconButton(onClick = { assistantText = ""; as
                 Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Surface(shape=panel,color=Color(0xFF042131),border=outline) {
                         Box(Modifier.fillMaxWidth()) {
-                            val drift = if(motion) {
-                                val loop = rememberInfiniteTransition(label="ocean")
-                                val value by loop.animateFloat(-1f,1f,infiniteRepeatable(tween(4200),RepeatMode.Reverse),label="drift")
-                                value
-                            } else 0f
-                            Box(Modifier.matchParentSize(),contentAlignment=Alignment.CenterEnd) {
-                                androidx.compose.foundation.Image(
-                                    painter=androidx.compose.ui.res.painterResource(R.drawable.arctic),
-                                    contentDescription=null,contentScale=androidx.compose.ui.layout.ContentScale.Crop,
-                                    modifier=Modifier.fillMaxHeight().fillMaxWidth(.65f).graphicsLayer {
-                                        scaleX=1.05f; scaleY=1.05f
-                                        translationY=drift*size.height*.018f
-                                        translationX=-drift*size.width*.012f
-                                    })
+                            Box(Modifier.matchParentSize(), contentAlignment=Alignment.CenterEnd) {
+                                IcebreakerScene(
+                                    motion=motion,
+                                    modifier=Modifier.fillMaxHeight().fillMaxWidth(.65f)
+                                )
                             }
                             Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
                                 0f to Color(0xFF031C2A),.37f to Color(0xFF031C2A),
