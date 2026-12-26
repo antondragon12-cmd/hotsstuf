@@ -11,7 +11,7 @@ android {
         applicationId = "com.workhelper"
         minSdk = 26
         targetSdk = 35
-        versionCode = 401
+        versionCode = 402
         versionName = "4.0"
     }
     buildTypes {

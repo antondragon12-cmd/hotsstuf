@@ -133,10 +133,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             val prefs = remember { getSharedPreferences("work_helper", 0) }
             var intro by remember { mutableStateOf(savedInstanceState == null && prefs.getBoolean("intro_enabled",true)) }
+            // Load the journal while the icebreaker is playing.
+            val model = remember { androidx.lifecycle.ViewModelProvider(this@MainActivity)[JournalModel::class.java] }
             if (intro) {
                 ArcticIntro(this@MainActivity, prefs.getBoolean("marine_sounds_enabled",true)) { intro=false }
             } else {
-val model=remember { androidx.lifecycle.ViewModelProvider(this@MainActivity)[JournalModel::class.java] }
 val data by model.loaded.collectAsState()
 val failure by model.failure.collectAsState()
 when {
@@ -155,7 +156,8 @@ when {
 private fun ArcticIntro(owner: ComponentActivity, sound: Boolean, finish: () -> Unit) {
     val context = LocalContext.current
     val currentFinish by rememberUpdatedState(finish)
-    val video = remember { android.widget.VideoView(context) }
+    val video = remember { ArcticVideo(context) }
+    ImmersiveIntro(owner)
 
     androidx.activity.compose.BackHandler { currentFinish() }
     DisposableEffect(video) {
@@ -181,11 +183,7 @@ private fun ArcticIntro(owner: ComponentActivity, sound: Boolean, finish: () -> 
         androidx.compose.ui.viewinterop.AndroidView(
             modifier=Modifier.fillMaxSize(),
             factory={
-                android.widget.FrameLayout(it).apply {
-                    addView(video, android.widget.FrameLayout.LayoutParams(
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                        android.view.Gravity.CENTER))
+                ArcticViewport(it, video).apply {
                     video.setAudioFocusRequest(android.media.AudioManager.AUDIOFOCUS_NONE)
                     video.setOnPreparedListener { player ->
                         val volume=if(sound) 0.55f else 0f
@@ -199,12 +197,7 @@ private fun ArcticIntro(owner: ComponentActivity, sound: Boolean, finish: () -> 
                     }.onFailure { video.post { currentFinish() } }
                 }
             })
-        Text("WorkHelper",Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top=30.dp),
-            color=Color.White,fontSize=26.sp,fontWeight=FontWeight.Bold)
-        Button(onClick=finish,modifier=Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom=24.dp),
-            colors=ButtonDefaults.buttonColors(containerColor=Color(0xED092438),contentColor=Color.White)) {
-            Text("Пропустить")
-        }
+        ArcticTitle()
     }
 }
 
