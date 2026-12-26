@@ -1,5 +1,6 @@
 package com.workhelper
 
+import kotlinx.coroutines.launch
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import android.app.DatePickerDialog
@@ -135,7 +136,16 @@ class MainActivity : ComponentActivity() {
             if (intro) {
                 ArcticIntro(this@MainActivity, prefs.getBoolean("marine_sounds_enabled",true)) { intro=false }
             } else {
-                WorkHelperApp()
+val model=remember { androidx.lifecycle.ViewModelProvider(this@MainActivity)[JournalModel::class.java] }
+val data by model.loaded.collectAsState()
+val failure by model.failure.collectAsState()
+when {
+    failure -> Box(Modifier.fillMaxSize().background(Color(0xFF112436)),contentAlignment=Alignment.Center){
+        Text("Ошибка базы данных. Закрой приложение и проверь свободное место. Не удаляй приложение.",Modifier.padding(28.dp),color=Color.White)
+    }
+    data==null -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){ CircularProgressIndicator() }
+    else -> WorkHelperApp(model,data!!)
+}
             }
         }
     }
@@ -200,19 +210,27 @@ private fun ArcticIntro(owner: ComponentActivity, sound: Boolean, finish: () -> 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WorkHelperApp() {
+fun WorkHelperApp(model:JournalModel,initial:Map<String,String>) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("work_helper", 0) }
+val scope=rememberCoroutineScope()
+var timerRate by remember { mutableStateOf<Double?>(null) }
+var timerId by remember { mutableIntStateOf(0) }
+var confirmStock by remember { mutableIntStateOf(-1) }
+var accent by remember { mutableIntStateOf(prefs.getInt("accent",0)) }
+var analytics by remember {mutableStateOf(prefs.getBoolean("analytics",true))}
+var recovery by remember {mutableStateOf(false)}
+fun warn(msg:String){android.widget.Toast.makeText(context,msg,android.widget.Toast.LENGTH_LONG).show()}
     val feedback = androidx.compose.ui.platform.LocalHapticFeedback.current
     var introEnabled by remember { mutableStateOf(prefs.getBoolean("intro_enabled",true)) }
     var motion by remember { mutableStateOf(prefs.getBoolean("home_motion",true)) }
     var hidden by remember { mutableStateOf(prefs.getBoolean("home_hidden",false)) }
     var homeMonth by remember { mutableStateOf(today()) }
     var goalDraft by remember { mutableStateOf<String?>(null) }
-    var entries by remember { mutableStateOf(loadEntries(prefs.getString("entries", "[]") ?: "[]")) }
-    var shifts by remember { mutableStateOf(loadShifts(prefs.getString("shifts", "[]") ?: "[]")) }
-    var payments by remember { mutableStateOf(loadPayments(prefs.getString("payments", "[]") ?: "[]")) }
-    var workRecords by remember { mutableStateOf(loadWorkRecords(prefs.getString("work_records", "[]") ?: "[]")) }
+    var entries by remember { mutableStateOf(loadEntries(initial.getValue("entries"))) }
+    var shifts by remember { mutableStateOf(loadShifts(initial.getValue("shifts"))) }
+    var payments by remember { mutableStateOf(loadPayments(initial.getValue("payments"))) }
+    var workRecords by remember { mutableStateOf(loadWorkRecords(initial.getValue("work_records"))) }
     var showWorkDialog by remember { mutableStateOf(false) }
     var editingWorkIndex by remember { mutableIntStateOf(-1) }
     var deleteWorkIndex by remember { mutableIntStateOf(-1) }
@@ -268,11 +286,11 @@ fun WorkHelperApp() {
     var assistantText by remember { mutableStateOf("") }
     var assistantCommand by remember { mutableStateOf<VoiceCommand?>(null) }
     var assistantMessage by remember { mutableStateOf("Скажи, что нужно сделать.") }
-    var stockItems by remember {
-        mutableStateOf(loadStockItems(prefs.getString("stock_items", "") ?: "").ifEmpty {
-            entries.filter { it.type == "Склад" }.map { StockItem(it.title, 0.0, "шт.", 0.0, it.detail) }
-        })
-    }
+var stockItems by remember {mutableStateOf(loadStockItems(initial.getValue("stock_items")))}
+
+
+
+
     var stockSearch by remember { mutableStateOf("") }
     var showStockDialog by remember { mutableStateOf(false) }
     var editingStockIndex by remember { mutableIntStateOf(-1) }
@@ -285,12 +303,12 @@ fun WorkHelperApp() {
     fun saveEntries() {
         val arr = JSONArray()
         entries.forEach { arr.put(JSONObject().put("type", it.type).put("title", it.title).put("detail", it.detail).put("date", it.date)) }
-        prefs.edit().putString("entries", arr.toString()).apply()
+model.save("entries",arr.toString())
     }
     fun saveShifts() {
         val arr = JSONArray()
         shifts.forEach { arr.put(JSONObject().put("date", it.date).put("hours", it.hours).put("note", it.note).put("rate", it.rate)) }
-        prefs.edit().putString("shifts", arr.toString()).apply()
+model.save("shifts",arr.toString())
     }
     fun saveWorkRecords() {
         val arr = JSONArray()
@@ -299,17 +317,17 @@ fun WorkHelperApp() {
                 .put("material", w.material).put("quantity", w.quantity).put("unit", w.unit)
                 .put("hours", w.hours).put("note", w.note))
         }
-        prefs.edit().putString("work_records", arr.toString()).apply()
+model.save("work_records",arr.toString())
     }
     fun saveStockItems() {
         val arr = JSONArray()
         stockItems.forEach { arr.put(JSONObject().put("name",it.name).put("quantity",it.quantity).put("unit",it.unit).put("minimum",it.minimum).put("note",it.note)) }
-        prefs.edit().putString("stock_items",arr.toString()).apply()
+model.save("stock_items",arr.toString())
     }
     fun savePayments() {
         val arr = JSONArray()
         payments.forEach { arr.put(JSONObject().put("date", it.date).put("amount", it.amount).put("note", it.note)) }
-        prefs.edit().putString("payments", arr.toString()).apply()
+model.save("payments",arr.toString())
     }
 
     fun buildBackupJson(): String {
@@ -317,17 +335,20 @@ fun WorkHelperApp() {
         backup.put("format", "workhelper_backup")
         backup.put("version", 1)
         backup.put("created_at", System.currentTimeMillis())
-        backup.put("entries", JSONArray(prefs.getString("entries", "[]") ?: "[]"))
-        backup.put("shifts", JSONArray(prefs.getString("shifts", "[]") ?: "[]"))
-        backup.put("payments", JSONArray(prefs.getString("payments", "[]") ?: "[]"))
-        backup.put("work_records", JSONArray(prefs.getString("work_records", "[]") ?: "[]"))
-        backup.put("stock_items", JSONArray(prefs.getString("stock_items", "[]") ?: "[]"))
+backup.put("entries",JSONArray(model.loaded.value!!.getValue("entries")))
+backup.put("shifts",JSONArray(model.loaded.value!!.getValue("shifts")))
+backup.put("payments",JSONArray(model.loaded.value!!.getValue("payments")))
+backup.put("work_records",JSONArray(model.loaded.value!!.getValue("work_records")))
+backup.put("stock_items",JSONArray(model.loaded.value!!.getValue("stock_items")))
         backup.put("hourly_rate", hourlyRate)
         backup.put("marine_sounds_enabled", marineSoundsEnabled)
         backup.put("cycle_enabled", cycleEnabled)
         backup.put("cycle_work_days", cycleWorkDays)
         backup.put("cycle_rest_days", cycleRestDays)
         backup.put("cycle_start_date", cycleStartDate)
+val settings=JSONObject()
+prefs.all.forEach { (k,v) -> if(k.startsWith("target_") || k in listOf("intro_enabled","home_motion","home_hidden","accent","analytics")) settings.put(k,v) }
+backup.put("options",settings)
         return backup.toString(2)
     }
 
@@ -350,6 +371,7 @@ fun WorkHelperApp() {
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
+scope.launch {
             val result = runCatching {
                 val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
                     ?: error("Не удалось прочитать файл")
@@ -365,7 +387,25 @@ fun WorkHelperApp() {
                 require(restoredRate > 0.0 && restoredRate <= 1000000.0) { "Некорректная часовая ставка" }
                 val restoredCycleStart = backup.optString("cycle_start_date", today())
                 require(validDate(restoredCycleStart)) { "Некорректная дата графика" }
-
+val data=journalKeys.associateWith{backup.getJSONArray(it).toString()}
+validateRows(data)
+val options=backup.optJSONObject("options")
+val targets=options?.keys()?.asSequence()?.filter{it.matches(Regex("target_[0-9]{2}[.][0-9]{4}"))}?.associateWith{ options.getLong(it).also { goal-> require(goal in 1L..999999999L) } }
+val done=kotlinx.coroutines.CompletableDeferred<Unit>()
+Journal.save(context.applicationContext,data){e->if(e==null) done.complete(Unit) else done.completeExceptionally(e)}
+done.await()
+model.loaded.value=data
+if(options!=null){
+    val editor=prefs.edit()
+    prefs.all.keys.filter{it.startsWith("target_")}.forEach{editor.remove(it)}
+    targets?.forEach{(key,value)->editor.putLong(key,value)}
+    introEnabled=options.optBoolean("intro_enabled",true)
+    motion=options.optBoolean("home_motion",true)
+    hidden=options.optBoolean("home_hidden",false)
+    analytics=options.optBoolean("analytics",true)
+    accent=options.optInt("accent",0).coerceIn(0,2)
+    editor.putBoolean("intro_enabled",introEnabled).putBoolean("home_motion",motion).putBoolean("home_hidden",hidden).putBoolean("analytics",analytics).putInt("accent",accent).apply()
+}
                 entries = loadEntries(entriesArray.toString())
                 shifts = loadShifts(shiftsArray.toString())
                 payments = loadPayments(paymentsArray.toString())
@@ -380,11 +420,11 @@ fun WorkHelperApp() {
                 cycleStartDate = restoredCycleStart
 
                 prefs.edit()
-                    .putString("entries", entriesArray.toString())
-                    .putString("shifts", shiftsArray.toString())
-                    .putString("payments", paymentsArray.toString())
-                    .putString("work_records", worksArray.toString())
-                    .putString("stock_items", stockArray.toString())
+
+
+
+
+
                     .putFloat("hourly_rate", restoredRate.toFloat())
                     .putBoolean("marine_sounds_enabled", marineSoundsEnabled)
                     .putBoolean("cycle_enabled", cycleEnabled)
@@ -397,6 +437,7 @@ fun WorkHelperApp() {
                 if (result.isSuccess) "Данные восстановлены из резервной копии"
                 else "Не удалось восстановить: ${result.exceptionOrNull()?.localizedMessage ?: "ошибка файла"}",
                 android.widget.Toast.LENGTH_LONG).show()
+}
         }
     }
 
@@ -409,7 +450,7 @@ fun WorkHelperApp() {
     val daytime = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) in 7..18
     val seaNavy = if(daytime) Color(0xFF0B151D) else Color(0xFF070C11)
     val deepBlue = if(daytime) Color(0xFF192B38) else Color(0xFF111D27)
-    val seaTeal = Color(0xFF52F1D0)
+val seaTeal=listOf(Color(0xFF52F1D0),Color(0xFF85CDFF),Color(0xFFFFC179))[accent]
     val steelBlue = Color(0xFFADC2CF)
     val surfaceRaised = Color(0xFF1D3140)
     val brightText = Color(0xFFF4FAFF)
@@ -545,6 +586,16 @@ if(tab!=0)                         IconButton(onClick = { assistantText = ""; as
                             Icon(Icons.Default.Mic,"Голосовой помощник")
                         }
                     }
+key(timerId) {
+    ShiftClock(prefs,hourlyRate,hidden){ date,hoursDone,locked ->
+        timerRate=locked
+        editingShiftIndex=-1
+        shiftDate=date
+        shiftHours=if(hoursDone>0) String.format(Locale.US,"%.4f",hoursDone) else ""
+        shiftNote="Таймер"
+        showShiftDialog=true
+    }
+}
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         Text(SimpleDateFormat("LLLL yyyy",Locale("ru")).format(parseDate(homeMonth)?:Date()).replaceFirstChar { it.uppercase() },
                             Modifier.weight(1f),fontSize=20.sp,fontWeight=FontWeight.Bold)
@@ -578,6 +629,7 @@ if(tab!=0)                         IconButton(onClick = { assistantText = ""; as
                             }
                         }
                     }
+if(analytics) MonthReview(shifts,homeMonth,hidden)
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         Text("Последние смены",Modifier.weight(1f),fontWeight=FontWeight.Bold,fontSize=19.sp)
                         TextButton(onClick={ calendarMonth=homeMonth; selectedCalendarDate=if(homeMonth.takeLast(7)==today().takeLast(7)) today() else shiftMonth(homeMonth,0); showShiftCalendar=true; tab=1 }) { Text("Табель →") }
@@ -597,7 +649,7 @@ if(tab!=0)                         IconButton(onClick = { assistantText = ""; as
                             }
                         }
                     }
-                    OutlinedButton(onClick={ tab=2; workDate=today(); workVessel=""; workType=""; workMaterial=""; workQuantity=""; workUnit="м²"; workHours=""; workNote=""; showWorkDialog=true },modifier=Modifier.fillMaxWidth()) { Text("Записать работу") }
+                    OutlinedButton(onClick={ editingWorkIndex=-1; tab=2; workDate=today(); workVessel=""; workType=""; workMaterial=""; workQuantity=""; workUnit="м²"; workHours=""; workNote=""; showWorkDialog=true },modifier=Modifier.fillMaxWidth()) { Text("Записать работу") }
 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
     FilledTonalButton(onClick={editingPaymentIndex=-1;paymentDate=today();paymentAmount="";paymentNote="";showPaymentDialog=true},modifier=Modifier.weight(1f)) {
         Icon(Icons.Default.Payments,null); Spacer(Modifier.width(5.dp)); Text("Выплата")
@@ -640,8 +692,8 @@ if(!hidden) {
                     val target=draft.toLongOrNull() ?: 0L
                     AlertDialog(onDismissRequest={goalDraft=null},title={Text("Цель на $monthKey")},
                         text={ OutlinedTextField(value=draft,onValueChange={ v -> if(v.length<=9 && v.all { it.isDigit() }) goalDraft=v },
-                            label={Text("Начисления, ₽")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true) },
-                        confirmButton={TextButton(enabled=target>0,onClick={goal=target; prefs.edit().putLong(goalKey,target).apply(); goalDraft=null}){Text("Сохранить")}},
+                            label={Text("Цель в ₽ · очисти для сброса")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true) },
+                        confirmButton={TextButton(enabled=draft.isBlank() || target>0,onClick={goal=target; if(target==0L) prefs.edit().remove(goalKey).apply() else prefs.edit().putLong(goalKey,target).apply(); goalDraft=null}){Text("Сохранить")}},
                         dismissButton={TextButton(onClick={goalDraft=null}){Text("Отмена")}})
                 }
                     }
@@ -911,7 +963,7 @@ Surface(shape=RoundedCornerShape(18.dp),color=deepBlue) {
                                                 editingStockIndex=indexed.index;stockName=item.name;stockQuantity=item.quantity.toString();stockUnit=item.unit
                                                 stockMinimum=item.minimum.toString();stockNote=item.note;showStockDialog=true
                                             }) { Icon(Icons.Default.Edit,null);Text("Изменить") }
-                                            TextButton(onClick={stockItems=stockItems.filterIndexed { i, _ -> i!=indexed.index };saveStockItems()}) { Icon(Icons.Default.Delete,null);Text("Удалить") }
+                                            TextButton(onClick={confirmStock=indexed.index}) { Icon(Icons.Default.Delete,null);Text("Удалить") }
                                         }
                                     }
                                 }
@@ -929,6 +981,17 @@ Surface(shape=RoundedCornerShape(18.dp),color=deepBlue) {
                             }
                             Spacer(Modifier.height(8.dp))
                             Card { Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+Text("WorkHelper 4.0",fontWeight=FontWeight.Bold)
+Text("Цвет акцента",style=MaterialTheme.typography.bodyMedium)
+Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+    listOf("Мята","Лёд","Песок").forEachIndexed{i,name->
+        FilterChip(selected=accent==i,onClick={accent=i;prefs.edit().putInt("accent",i).apply()},label={Text(name)})
+    }
+}
+Row(verticalAlignment=Alignment.CenterVertically){
+    Text("Аналитика месяца",Modifier.weight(1f))
+    Switch(checked=analytics,onCheckedChange={analytics=it;prefs.edit().putBoolean("analytics",it).apply()})
+}
 Row(verticalAlignment=Alignment.CenterVertically) {
     Text("Заставка с ледоколом", Modifier.weight(1f))
     Switch(checked=introEnabled,onCheckedChange={ introEnabled=it; prefs.edit().putBoolean("intro_enabled",it).apply() })
@@ -968,7 +1031,7 @@ Row(verticalAlignment=Alignment.CenterVertically) {
                                 Button(onClick={backupExport.launch("WorkHelper_backup_${today().replace('.','_')}.json")},modifier=Modifier.fillMaxWidth()) {
                                     Icon(Icons.Default.SaveAlt,null); Spacer(Modifier.width(8.dp)); Text("Создать резервную копию")
                                 }
-                                OutlinedButton(onClick={backupImport.launch(arrayOf("application/json","text/*"))},modifier=Modifier.fillMaxWidth()) {
+OutlinedButton(onClick={recovery=true},modifier=Modifier.fillMaxWidth()) {
                                     Icon(Icons.Default.Restore,null); Spacer(Modifier.width(8.dp)); Text("Восстановить из файла")
                                 }
                                 Text("Храни копию отдельно от телефона. Восстановление заменит текущие данные приложения данными из выбранного файла.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1083,6 +1146,12 @@ Row(verticalAlignment=Alignment.CenterVertically) {
             }) { Text("Удалить") }},
             dismissButton={TextButton(onClick={deleteWorkIndex=-1}) { Text("Отмена") }}
         )
+if(confirmStock>=0) AlertDialog(onDismissRequest={confirmStock=-1},title={Text("Удалить материал?")},text={Text(stockItems[confirmStock].name)},
+ confirmButton={TextButton(onClick={stockItems=stockItems.filterIndexed{i,_->i!=confirmStock};saveStockItems();confirmStock=-1}){Text("Удалить")}},
+ dismissButton={TextButton(onClick={confirmStock=-1}){Text("Отмена")}})
+if(recovery) AlertDialog(onDismissRequest={recovery=false},title={Text("Заменить записи из копии?")},text={Text("Сохрани текущие записи перед импортом. После выбора файла приложение заменит данные.")},
+ confirmButton={TextButton(onClick={recovery=false;backupImport.launch(arrayOf("application/json","text/*"))}){Text("Выбрать файл")}},
+ dismissButton={TextButton(onClick={recovery=false}){Text("Отмена")}})
         if(showStockDialog) AlertDialog(
             onDismissRequest={showStockDialog=false;editingStockIndex=-1},
             title={Text(if(editingStockIndex>=0) "Изменить материал" else "Новый материал")},
@@ -1098,11 +1167,11 @@ Row(verticalAlignment=Alignment.CenterVertically) {
             }},
             confirmButton={TextButton(onClick={
                 val q=stockQuantity.toDoubleOrNull();val min=stockMinimum.toDoubleOrNull()
-                if(stockName.isNotBlank() && q!=null && q>=0 && min!=null && min>=0) {
+                if(stockName.isNotBlank() && q!=null && q.isFinite() && q>=0 && min!=null && min.isFinite() && min>=0) {
                     val item=StockItem(stockName.trim(),q,stockUnit,min,stockNote.trim())
                     stockItems=if(editingStockIndex>=0) stockItems.toMutableList().also { it[editingStockIndex]=item } else stockItems+item
                     saveStockItems();showStockDialog=false;editingStockIndex=-1
-                }
+                } else warn("Проверь название, остаток и минимум")
             }) { Text("Сохранить") }},
             dismissButton={TextButton(onClick={showStockDialog=false;editingStockIndex=-1}) { Text("Отмена") }}
         )
@@ -1151,17 +1220,17 @@ Row(verticalAlignment=Alignment.CenterVertically) {
             },
             confirmButton={TextButton(onClick={
                 val q=workQuantity.toDoubleOrNull()
-                val h=workHours.toDoubleOrNull() ?: 0.0
-                if(validDate(workDate) && workVessel.isNotBlank() && workType.isNotBlank() && q!=null && q>0 && h>=0) {
+                val h=workHours.toDoubleOrNull() ?: if(workHours.isBlank()) 0.0 else -1.0
+                if(validDate(workDate) && workVessel.isNotBlank() && workType.isNotBlank() && q!=null && q.isFinite() && q>0 && h in 0.0..24.0) {
                     val updated=WorkRecord(workDate,workVessel.trim(),workType.trim(),workMaterial.trim(),q,workUnit,h,workNote.trim())
                     workRecords=if(editingWorkIndex>=0) workRecords.toMutableList().also { it[editingWorkIndex]=updated } else workRecords+updated
                     editingWorkIndex=-1
                     saveWorkRecords()
                     if (marineSoundsEnabled && editingWorkIndex < 0) playMarineSound("bell")
                     showWorkDialog=false
-                }
+                } else warn("Проверь судно, вид работы, объём и часы")
             }) { Text("Сохранить") }},
-            dismissButton={TextButton(onClick={showWorkDialog=false}) { Text("Отмена") }}
+            dismissButton={TextButton(onClick={showWorkDialog=false;editingWorkIndex=-1}) { Text("Отмена") }}
         )
         if(showRateDialog) AlertDialog(
             onDismissRequest={showRateDialog=false},
@@ -1178,7 +1247,7 @@ Row(verticalAlignment=Alignment.CenterVertically) {
                     hourlyRate=newRate
                     prefs.edit().putFloat("hourly_rate",newRate.toFloat()).apply()
                     showRateDialog=false
-                }
+                } else warn("Ставка должна быть больше нуля и не выше 1 000 000 ₽")
             }) { Text("Сохранить") }},
             dismissButton={TextButton(onClick={showRateDialog=false}) { Text("Отмена") }}
         )
@@ -1295,21 +1364,26 @@ Row(verticalAlignment=Alignment.CenterVertically) {
             dismissButton={TextButton(onClick={showCycleDialog=false}) { Text("Отмена") }}
         )
         if(showShiftDialog) AlertDialog(
-            onDismissRequest={showShiftDialog=false; editingShiftIndex=-1}, title={Text(if(editingShiftIndex>=0) "Изменить смену" else "Новая смена")},
+            onDismissRequest={timerRate=null;showShiftDialog=false; editingShiftIndex=-1}, title={Text(if(editingShiftIndex>=0) "Изменить смену" else "Новая смена")},
             text={
                 Column(Modifier.fillMaxWidth().heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     DatePickerButton("Дата смены", shiftDate) { shiftDate = it }
                     if(tab==1 && cycleEnabled) Text(if(isPlannedWorkDay(shiftDate, cycleStartDate, cycleWorkDays, cycleRestDays)) "По графику: рабочий день" else "По графику: выходной",style=MaterialTheme.typography.bodySmall)
+Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+    listOf(8,10,12).forEach { h -> OutlinedButton(onClick={shiftHours=h.toString()}) { Text("$h ч") } }
+}
+if(shifts.any{it.date==shiftDate}) Text("На эту дату уже записано "+formatHours(shifts.filter{it.date==shiftDate}.sumOf{it.hours})+" ч",style=MaterialTheme.typography.bodySmall)
                     OutlinedTextField(value=shiftHours,onValueChange={shiftHours=it.replace(',', '.')},modifier=Modifier.fillMaxWidth(),label={Text("Отработано часов")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
                     OutlinedTextField(value=shiftNote,onValueChange={shiftNote=it},modifier=Modifier.fillMaxWidth(),label={Text("Примечание (необязательно)")},singleLine=true)
-                    if(tab!=1) Text("Начисление: ${money((shiftHours.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)*hourlyRate)}",color=MaterialTheme.colorScheme.secondary)
+                    if(tab!=1) Text("Начисление: ${money((shiftHours.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)*(timerRate ?: hourlyRate))}",color=MaterialTheme.colorScheme.secondary)
                 }
             },
             confirmButton={TextButton(onClick={
                 val h=shiftHours.toDoubleOrNull()
-                if(validDate(shiftDate) && h!=null && h>0 && h<=24) {
+val used=shifts.filterIndexed{i,item->i!=editingShiftIndex && item.date==shiftDate}.sumOf{it.hours}
+                if(validDate(shiftDate) && h!=null && h>0 && h+used<=24.00000001) {
                     val isNewShift = editingShiftIndex < 0
-                    val updated=Shift(shiftDate,h,shiftNote.trim(),if(editingShiftIndex>=0) shifts[editingShiftIndex].rate else hourlyRate)
+                    val updated=Shift(shiftDate,h,shiftNote.trim(),if(editingShiftIndex>=0) shifts[editingShiftIndex].rate else (timerRate ?: hourlyRate))
                     shifts=if(editingShiftIndex>=0) shifts.toMutableList().also { it[editingShiftIndex]=updated } else shifts+updated
                     if(tab==1) {
                         selectedCalendarDate=shiftDate
@@ -1318,12 +1392,17 @@ Row(verticalAlignment=Alignment.CenterVertically) {
                     }
                     editingShiftIndex=-1
                     saveShifts()
+if(timerRate!=null){
+    prefs.edit().remove("clock_start").remove("clock_time").remove("clock_rate").remove("clock_date").apply()
+    timerId++
+    timerRate=null
+}
 feedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                     if (isNewShift && marineSoundsEnabled) playShipHorn()
                     showShiftDialog=false
-                }
+                } else warn("Проверь часы. Суммарно за сутки допустимо до 24 ч")
             }) { Text("Сохранить") }},
-            dismissButton={TextButton(onClick={showShiftDialog=false; editingShiftIndex=-1}) { Text("Отмена") }}
+            dismissButton={TextButton(onClick={timerRate=null;showShiftDialog=false; editingShiftIndex=-1}) { Text("Отмена") }}
         )
         if(showPaymentDialog) AlertDialog(
             onDismissRequest={showPaymentDialog=false; editingPaymentIndex=-1}, title={Text(if(editingPaymentIndex>=0) "Изменить выплату" else "Новая выплата")},
@@ -1336,14 +1415,14 @@ feedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedback
             },
             confirmButton={TextButton(onClick={
                 val a=paymentAmount.toDoubleOrNull()
-                if(validDate(paymentDate) && a!=null && a>0) {
+                if(validDate(paymentDate) && a!=null && a.isFinite() && a>0) {
                     val updated=Payment(paymentDate,a,paymentNote.trim())
                     payments=if(editingPaymentIndex>=0) payments.toMutableList().also { it[editingPaymentIndex]=updated } else payments+updated
                     editingPaymentIndex=-1
                     savePayments()
                     if (marineSoundsEnabled && editingPaymentIndex < 0) playMarineSound("metal")
                     showPaymentDialog=false
-                }
+                } else warn("Введи сумму больше нуля")
             }) { Text("Сохранить") }},
             dismissButton={TextButton(onClick={showPaymentDialog=false; editingPaymentIndex=-1}) { Text("Отмена") }}
         )

@@ -1,4 +1,5 @@
 plugins {
+    id("com.google.devtools.ksp") version "2.0.21-1.0.28"
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -10,13 +11,13 @@ android {
         applicationId = "com.workhelper"
         minSdk = 26
         targetSdk = 35
-        versionCode = 58
-        versionName = "1.0"
+        versionCode = 400
+        versionName = "4.0"
     }
     buildTypes {
         getByName("debug") {
-            applicationIdSuffix = ".arctic56"
-            versionNameSuffix = "-premium"
+            applicationIdSuffix = ".v4"
+            versionNameSuffix = "-beta"
         }
     }
     compileOptions {
@@ -29,6 +30,9 @@ android {
     buildFeatures { compose = true }
 }
 dependencies {
+    implementation("androidx.room:room-runtime:2.6.1")
+    ksp("androidx.room:room-compiler:2.6.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.10.0")
     implementation("androidx.compose.ui:ui")
