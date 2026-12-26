@@ -70,7 +70,9 @@ private val marineMaterialCatalog = listOf(
     "Лента алюминиевая", "Лента стеклотканевая", "Клей для изоляции",
     "Герметик огнестойкий", "Бандажная лента", "Облицовочный лист алюминиевый",
     "Кожух защитный", "Пароизоляционный материал", "Уплотнительный материал",
-    "Нож для минеральной ваты", "Полотно / ножовка"
+    "Нож для минеральной ваты", "Полотно / ножовка",
+    "Маты судовые с алюминиевой облицовкой", "Ламельные плиты для переборок",
+    "Плиты акустической изоляции", "Панели криогенной изоляции R-PUF", "Стекловатные стыки криогенных панелей"
 )
 private fun defaultWorkUnit(material: String): String = when {
     material.contains("цилиндр", true) || material.contains("полуцилиндр", true) -> "пог. м"
@@ -123,7 +125,7 @@ private fun CatalogPicker(label: String, value: String, options: List<String>, o
 data class Entry(val type: String, val title: String, val detail: String, val date: String)
 data class Shift(val date: String, val hours: Double, val note: String, val rate: Double = HOURLY_RATE)
 data class Payment(val date: String, val amount: Double, val note: String)
-data class WorkRecord(val date: String, val vessel: String, val workType: String, val material: String, val quantity: Double, val unit: String, val hours: Double, val note: String)
+data class WorkRecord(val date: String, val vessel: String, val workType: String, val material: String, val quantity: Double, val unit: String, val hours: Double, val note: String, val room: String = "", val roomDetail: String = "")
 data class VoiceCommand(val type: String, val number: Double? = null, val unit: String = "", val summary: String = "")
 data class StockItem(val name: String, val quantity: Double, val unit: String, val minimum: Double, val note: String)
 
@@ -201,7 +203,7 @@ private fun ArcticIntro(owner: ComponentActivity, sound: Boolean, finish: () -> 
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun WorkHelperApp(model:JournalModel,initial:Map<String,String>) {
     val context = LocalContext.current
@@ -228,6 +230,8 @@ fun warn(msg:String){android.widget.Toast.makeText(context,msg,android.widget.To
     var editingWorkIndex by remember { mutableIntStateOf(-1) }
     var deleteWorkIndex by remember { mutableIntStateOf(-1) }
     var workVessel by remember { mutableStateOf("") }
+    var workRoom by remember { mutableStateOf("") }
+    var workRoomDetail by remember { mutableStateOf("") }
     var workType by remember { mutableStateOf("") }
     var workMaterial by remember { mutableStateOf("") }
     var workQuantity by remember { mutableStateOf("") }
@@ -287,6 +291,7 @@ var stockItems by remember {mutableStateOf(loadStockItems(initial.getValue("stoc
     var stockSearch by remember { mutableStateOf("") }
     var showStockDialog by remember { mutableStateOf(false) }
     var editingStockIndex by remember { mutableIntStateOf(-1) }
+    var addedStockIndex by remember { mutableIntStateOf(-1) }
     var stockName by remember { mutableStateOf("") }
     var stockQuantity by remember { mutableStateOf("") }
     var stockUnit by remember { mutableStateOf("шт.") }
@@ -308,7 +313,7 @@ model.save("shifts",arr.toString())
         workRecords.forEach { w ->
             arr.put(JSONObject().put("date", w.date).put("vessel", w.vessel).put("workType", w.workType)
                 .put("material", w.material).put("quantity", w.quantity).put("unit", w.unit)
-                .put("hours", w.hours).put("note", w.note))
+                .put("hours", w.hours).put("note", w.note).put("room", w.room).put("roomDetail", w.roomDetail))
         }
 model.save("work_records",arr.toString())
     }
@@ -504,7 +509,7 @@ if(tab!=0)                         IconButton(onClick = { assistantText = ""; as
                 }
             },
         ) { padding ->
-            Column(Modifier.fillMaxSize().background(seaNavy).padding(padding).padding(horizontal = 14.dp, vertical = 8.dp).then(if(tab != 2) Modifier.verticalScroll(key(tab) { rememberScrollState() }) else Modifier)) {
+            Column(Modifier.fillMaxSize().background(seaNavy).padding(padding).padding(horizontal = 14.dp, vertical = 8.dp).then(if(tab != 2 && tab != 3) Modifier.verticalScroll(key(tab) { rememberScrollState() }) else Modifier)) {
                 when(tab) {
                     0 -> {
                         val earnedAll = shifts.sumOf { it.hours * it.rate }
@@ -633,7 +638,7 @@ if(analytics) MonthReview(shifts,homeMonth,hidden)
                             }
                         }
                     }
-                    OutlinedButton(onClick={ editingWorkIndex=-1; tab=2; workDate=today(); workVessel=""; workType=""; workMaterial=""; workQuantity=""; workUnit="м²"; workHours=""; workNote=""; showWorkDialog=true },modifier=Modifier.fillMaxWidth()) { Text("Записать работу") }
+                    OutlinedButton(onClick={ editingWorkIndex=-1; tab=2; workDate=today(); workVessel=""; workRoom=""; workRoomDetail=""; workType=""; workMaterial=""; workQuantity=""; workUnit="м²"; workHours=""; workNote=""; showWorkDialog=true },modifier=Modifier.fillMaxWidth()) { Text("Записать работу") }
 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
     FilledTonalButton(onClick={editingPaymentIndex=-1;paymentDate=today();paymentAmount="";paymentNote="";showPaymentDialog=true},modifier=Modifier.weight(1f)) {
         Icon(Icons.Default.Payments,null); Spacer(Modifier.width(5.dp)); Text("Выплата")
@@ -763,7 +768,7 @@ Surface(shape=RoundedCornerShape(18.dp),color=deepBlue) {
                             val filteredWork = workRecords.withIndex().filter { indexed ->
                                 val w = indexed.value
                                 val query = workSearch.trim()
-                                val matchesSearch = query.isBlank() || listOf(w.vessel, w.workType, w.material, w.note).any { it.contains(query, ignoreCase = true) }
+                                val matchesSearch = query.isBlank() || listOf(w.vessel, w.room, w.roomDetail, w.workType, w.material, w.note).any { it.contains(query, ignoreCase = true) }
                                 val matchesUnit = workUnitFilter == "Все единицы" || w.unit == workUnitFilter
                                 matchesSearch && matchesUnit && isWorkRecordInPeriod(w.date, workPeriod)
                             }
@@ -794,7 +799,7 @@ Surface(shape=RoundedCornerShape(18.dp),color=deepBlue) {
                                                     Text("Объёмы · материалы · время", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
                                                 }
                                                 FilledTonalButton(onClick={
-                                                    editingWorkIndex=-1; workDate=today(); workVessel=""; workType=""; workMaterial=""
+                                                    editingWorkIndex=-1; workDate=today(); workVessel=""; workRoom=""; workRoomDetail=""; workType=""; workMaterial=""
                                                     workQuantity=""; workUnit="м²"; workHours=""; workNote=""; showWorkDialog=true
                                                 }) { Icon(Icons.Default.Add, null); Text("Запись") }
                                             }
@@ -833,7 +838,7 @@ Surface(shape=RoundedCornerShape(18.dp),color=deepBlue) {
                                     Column(Modifier.fillMaxWidth()) {
                                         OutlinedTextField(
                                             value=workSearch, onValueChange={workSearch=it}, modifier=Modifier.fillMaxWidth(),
-                                            singleLine=true, label={Text("Поиск: судно, работа, материал")},
+                                            singleLine=true, label={Text("Поиск: судно, помещение, работа")},
                                             leadingIcon={Icon(Icons.Default.Search,null)},
                                             trailingIcon={if(workSearch.isNotBlank()) IconButton(onClick={workSearch=""}) { Icon(Icons.Default.Close,"Очистить") }}
                                         )
@@ -884,6 +889,7 @@ Surface(shape=RoundedCornerShape(18.dp),color=deepBlue) {
                                                 Row(verticalAlignment=Alignment.CenterVertically) {
                                                     Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(1.dp)) {
                                                         Text(w.vessel.ifBlank { "Без названия судна" }, fontWeight=FontWeight.Bold, style=MaterialTheme.typography.titleSmall)
+                                                        if(w.room.isNotBlank() || w.roomDetail.isNotBlank()) Text(listOf(w.room,w.roomDetail).filter{it.isNotBlank()}.joinToString(" · "),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.secondary)
                                                         Text(w.workType.ifBlank { "Вид работ не указан" }, style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
                                                     }
                                                     Surface(shape=RoundedCornerShape(9.dp), color=MaterialTheme.colorScheme.surfaceVariant) {
@@ -900,7 +906,7 @@ Surface(shape=RoundedCornerShape(18.dp),color=deepBlue) {
                                                 if(w.note.isNotBlank()) Text(w.note, style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
                                                 Row(horizontalArrangement=Arrangement.End, modifier=Modifier.fillMaxWidth()) {
                                                     TextButton(onClick={
-                                                        editingWorkIndex=index; workDate=w.date; workVessel=w.vessel; workType=w.workType
+                                                        editingWorkIndex=index; workDate=w.date; workVessel=w.vessel; workRoom=w.room; workRoomDetail=w.roomDetail; workType=w.workType
                                                         workMaterial=w.material; workQuantity=w.quantity.toString(); workUnit=w.unit
                                                         workHours=w.hours.toString(); workNote=w.note; showWorkDialog=true
                                                     }) { Icon(Icons.Default.Edit,null); Text("Изменить") }
@@ -912,61 +918,25 @@ Surface(shape=RoundedCornerShape(18.dp),color=deepBlue) {
                                 }
                             }
                         } else if (tab == 3) {
-                            val filteredStock = stockItems.withIndex().filter { it.value.name.contains(stockSearch, ignoreCase=true) }
-                            val lowCount = stockItems.count { it.minimum > 0 && it.quantity <= it.minimum }
-                            Row(verticalAlignment=Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("СКЛАД МАТЕРИАЛОВ", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.secondary, fontWeight=FontWeight.Bold, letterSpacing=1.sp)
-                                    Text("Остатки и запасы", style=MaterialTheme.typography.titleLarge, fontWeight=FontWeight.Bold)
-                                    Text("${stockItems.size} позиций · ${lowCount} требуют пополнения", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                FilledTonalButton(onClick={stockName="";stockQuantity="";stockUnit="шт.";stockMinimum="0";stockNote="";editingStockIndex=-1;showStockDialog=true}) {
-                                    Icon(Icons.Default.Add, null); Spacer(Modifier.width(4.dp)); Text("Материал")
-                                }
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                StatCard("Позиций на складе", stockItems.size.toString(), Modifier.weight(1f))
-                                StatCard("Нужно пополнить", lowCount.toString(), Modifier.weight(1f))
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(value=stockSearch,onValueChange={stockSearch=it},modifier=Modifier.fillMaxWidth(),singleLine=true,
-                                label={Text("Поиск по материалам")},leadingIcon={Icon(Icons.Default.Search,null)})
-                            Spacer(Modifier.height(8.dp))
-                            if(filteredStock.isEmpty()) {
-                                Card { Column(Modifier.fillMaxWidth().padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                                    Icon(Icons.Default.Inventory2,null,tint=MaterialTheme.colorScheme.secondary,modifier=Modifier.size(32.dp))
-                                    Text("Склад пока пуст",fontWeight=FontWeight.Bold)
-                                    Text("Добавь материал, укажи остаток и минимальный запас.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                } }
-                            } else filteredStock.forEach { indexed ->
-                                val item=indexed.value
-                                Card(shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth().padding(vertical=3.dp)) {
-                                    Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                                        Row(verticalAlignment=Alignment.CenterVertically) {
-                                            Column(Modifier.weight(1f)) {
-                                                Text(item.name,fontWeight=FontWeight.SemiBold)
-                                                if(item.note.isNotBlank()) Text(item.note,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                            Column(horizontalAlignment=Alignment.End) {
-                                                Text("${formatHours(item.quantity)} ${item.unit}",fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.secondary)
-                                                if(item.minimum>0) Text("Мин.: ${formatHours(item.minimum)}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                        }
-                                        Row(verticalAlignment=Alignment.CenterVertically) {
-                                            if(item.minimum>0 && item.quantity<=item.minimum) {
-                                                AssistChip(onClick={},label={Text("Низкий остаток")},leadingIcon={Icon(Icons.Default.Warning,null)})
-                                            } else Text("Остаток в норме",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.secondary)
-                                            Spacer(Modifier.weight(1f))
-                                            TextButton(onClick={
-                                                editingStockIndex=indexed.index;stockName=item.name;stockQuantity=item.quantity.toString();stockUnit=item.unit
-                                                stockMinimum=item.minimum.toString();stockNote=item.note;showStockDialog=true
-                                            }) { Icon(Icons.Default.Edit,null);Text("Изменить") }
-                                            TextButton(onClick={confirmStock=indexed.index}) { Icon(Icons.Default.Delete,null);Text("Удалить") }
-                                        }
+                            WarehouseScreen(
+                                stockItems = stockItems,
+                                search = stockSearch,
+                                onSearch = { stockSearch = it },
+                                addedIndex = addedStockIndex,
+                                onAddedShown = { addedStockIndex = -1 },
+                                onAdd = {
+                                    stockName="";stockQuantity="";stockUnit="шт.";stockMinimum="0";stockNote=""
+                                    editingStockIndex=-1;showStockDialog=true
+                                },
+                                onEdit = { index ->
+                                    stockItems.getOrNull(index)?.let { item ->
+                                        editingStockIndex=index;stockName=item.name;stockQuantity=item.quantity.toString();stockUnit=item.unit
+                                        stockMinimum=item.minimum.toString();stockNote=item.note;showStockDialog=true
                                     }
-                                }
-                            }
+                                },
+                                onDelete = { confirmStock=it },
+                                modifier = Modifier.fillMaxSize().consumeWindowInsets(padding).imePadding()
+                            )
                         } else {
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
@@ -1135,7 +1105,7 @@ Button(onClick={
                     when (cmd.type) {
                         "shift" -> { tab=1; shiftDate=today(); shiftHours=cmd.number?.toString() ?: ""; shiftNote=""; editingShiftIndex=-1; showShiftDialog=true }
                         "payment" -> { tab=0; paymentDate=today(); paymentAmount=cmd.number?.toString() ?: ""; paymentNote=""; editingPaymentIndex=-1; showPaymentDialog=true }
-                        "work" -> { tab=2; workDate=today(); workVessel=""; workType=assistantText; workMaterial=""; workQuantity=cmd.number?.toString() ?: ""; workUnit=cmd.unit.ifBlank { "м²" }; workHours=""; workNote=""; editingWorkIndex=-1; showWorkDialog=true }
+                        "work" -> { tab=2; workDate=today(); workVessel=""; workRoom=""; workRoomDetail=""; workType=assistantText; workMaterial=""; workQuantity=cmd.number?.toString() ?: ""; workUnit=cmd.unit.ifBlank { "м²" }; workHours=""; workNote=""; editingWorkIndex=-1; showWorkDialog=true }
                     }
                     assistantOpen=false
                 }) { Text("Продолжить и проверить") }
@@ -1169,7 +1139,7 @@ if(recovery) AlertDialog(onDismissRequest={recovery=false},title={Text("Заме
                     OutlinedTextField(value=stockName,onValueChange={stockName=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Своё наименование")})
                 }
                 OutlinedTextField(value=stockQuantity,onValueChange={stockQuantity=it.replace(',','.')},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Текущий остаток")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
-                Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) { listOf("шт.","кг","м","м²","рулон","упак.").forEach { u -> FilterChip(selected=stockUnit==u,onClick={stockUnit=u},label={Text(u)}) } }
+                FlowRow(horizontalArrangement=Arrangement.spacedBy(5.dp)) { listOf("шт.","кг","м","м²","рулон","упак.").forEach { u -> FilterChip(selected=stockUnit==u,onClick={stockUnit=u},label={Text(u)}) } }
                 OutlinedTextField(value=stockMinimum,onValueChange={stockMinimum=it.replace(',','.')},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Минимальный остаток")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
                 OutlinedTextField(value=stockNote,onValueChange={stockNote=it},modifier=Modifier.fillMaxWidth(),label={Text("Примечание")},minLines=1,maxLines=2)
             }},
@@ -1177,6 +1147,10 @@ if(recovery) AlertDialog(onDismissRequest={recovery=false},title={Text("Заме
                 val q=stockQuantity.toDoubleOrNull();val min=stockMinimum.toDoubleOrNull()
                 if(stockName.isNotBlank() && q!=null && q.isFinite() && q>=0 && min!=null && min.isFinite() && min>=0) {
                     val item=StockItem(stockName.trim(),q,stockUnit,min,stockNote.trim())
+                    if(editingStockIndex < 0) {
+                        stockSearch=""
+                        addedStockIndex=stockItems.size
+                    }
                     stockItems=if(editingStockIndex>=0) stockItems.toMutableList().also { it[editingStockIndex]=item } else stockItems+item
                     saveStockItems();showStockDialog=false;editingStockIndex=-1
                 } else warn("Проверь название, остаток и минимум")
@@ -1206,7 +1180,9 @@ if(recovery) AlertDialog(onDismissRequest={recovery=false},title={Text("Заме
             text={
                 Column(Modifier.fillMaxWidth().heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     DatePickerButton("Дата", workDate) { workDate=it }
-                    OutlinedTextField(value=workVessel,onValueChange={workVessel=it},modifier=Modifier.fillMaxWidth(),label={Text("Судно / помещение")},singleLine=true)
+                    OutlinedTextField(value=workVessel,onValueChange={workVessel=it},modifier=Modifier.fillMaxWidth(),label={Text("Судно / заказ")},singleLine=true)
+                    ShipRoomPicker(workRoom, recentRooms=workRecords.asReversed().map{it.room}.filter{it.isNotBlank()}.distinct().take(6)) { workRoom=it }
+                    OutlinedTextField(value=workRoomDetail,onValueChange={workRoomDetail=it},modifier=Modifier.fillMaxWidth(),label={Text("Палуба / № помещения (необязательно)")},singleLine=true)
                     CatalogPicker("Вид работ", workType, marineWorkCatalog) { workType = it }
                     if (workType.isBlank() || workType !in marineWorkCatalog) {
                         OutlinedTextField(value=workType,onValueChange={workType=it},modifier=Modifier.fillMaxWidth(),label={Text("Свой вид работ")},singleLine=true)
@@ -1230,7 +1206,7 @@ if(recovery) AlertDialog(onDismissRequest={recovery=false},title={Text("Заме
                 val q=workQuantity.toDoubleOrNull()
                 val h=workHours.toDoubleOrNull() ?: if(workHours.isBlank()) 0.0 else -1.0
                 if(validDate(workDate) && workVessel.isNotBlank() && workType.isNotBlank() && q!=null && q.isFinite() && q>0 && h in 0.0..24.0) {
-                    val updated=WorkRecord(workDate,workVessel.trim(),workType.trim(),workMaterial.trim(),q,workUnit,h,workNote.trim())
+                    val updated=WorkRecord(workDate,workVessel.trim(),workType.trim(),workMaterial.trim(),q,workUnit,h,workNote.trim(),workRoom.trim(),workRoomDetail.trim())
                     workRecords=if(editingWorkIndex>=0) workRecords.toMutableList().also { it[editingWorkIndex]=updated } else workRecords+updated
                     editingWorkIndex=-1
                     saveWorkRecords()
@@ -1879,7 +1855,7 @@ fun loadWorkRecords(raw:String):List<WorkRecord> = runCatching {
     (0 until arr.length()).map { i ->
         val o=arr.getJSONObject(i)
         WorkRecord(o.optString("date"),o.optString("vessel"),o.optString("workType"),o.optString("material"),
-            o.optDouble("quantity"),o.optString("unit","м²"),o.optDouble("hours"),o.optString("note"))
+            o.optDouble("quantity"),o.optString("unit","м²"),o.optDouble("hours"),o.optString("note"),o.optString("room"),o.optString("roomDetail"))
     }
 }.getOrDefault(emptyList())
 fun loadStockItems(raw:String):List<StockItem> = runCatching {
@@ -1929,7 +1905,8 @@ private fun shareDailyWorkReport(
         appendLine("2. ВЫПОЛНЕННЫЕ РАБОТЫ")
         if (dayWorks.isEmpty()) appendLine("Записей о работах за этот день нет.")
         else dayWorks.forEachIndexed { index, work ->
-            appendLine("${index + 1}. ${work.vessel.ifBlank { "Судно / помещение не указано" }}")
+            appendLine("${index + 1}. ${work.vessel.ifBlank { "Судно не указано" }}")
+            if(work.room.isNotBlank() || work.roomDetail.isNotBlank()) appendLine("   Помещение: ${listOf(work.room,work.roomDetail).filter{it.isNotBlank()}.joinToString(" · ")}")
             appendLine("   Работа: ${work.workType}")
             appendLine("   Объём: ${formatHours(work.quantity)} ${work.unit}")
             if (work.material.isNotBlank()) appendLine("   Материал: ${work.material}")
@@ -2004,7 +1981,7 @@ private fun shareExcelReport(context: android.content.Context, shifts: List<Shif
         if(finance) tables+="Сводка" to listOf(listOf("Показатель","Значение"),listOf("Начислено, ₽",earned),listOf("Выплачено, ₽",paid),listOf("Остаток, ₽",earned-paid),listOf("Часов",shifts.sumOf{it.hours}))
         if(finance) tables+="Табель" to (listOf(listOf("Дата","Часы","Ставка, ₽/ч","Начислено, ₽","Примечание"))+shifts.map{listOf(it.date,it.hours,it.rate,it.rate*it.hours,it.note)})
         else tables+="Табель" to (listOf(listOf("Дата","Часы"))+shifts.map{listOf(it.date,it.hours)})
-        tables+="Работы" to (listOf(listOf("Дата","Судно","Работа","Материал","Объём","Ед.","Часы","Примечание"))+works.map{listOf(it.date,it.vessel,it.workType,it.material,it.quantity,it.unit,it.hours,it.note)})
+        tables+="Работы" to (listOf(listOf("Дата","Судно","Помещение","Палуба / №","Работа","Материал","Объём","Ед.","Часы","Примечание"))+works.map{listOf(it.date,it.vessel,it.room,it.roomDetail,it.workType,it.material,it.quantity,it.unit,it.hours,it.note)})
         if(finance) tables+="Выплаты" to (listOf(listOf("Дата","Сумма, ₽","Примечание"))+payments.map{listOf(it.date,it.amount,it.note)})
         if(includeStock) tables+="Склад" to (listOf(listOf("Материал","Остаток","Ед.","Минимум","Примечание"))+stock.map{listOf(it.name,it.quantity,it.unit,it.minimum,it.note)})
         val dir=File(context.cacheDir,"reports").apply{mkdirs()}
