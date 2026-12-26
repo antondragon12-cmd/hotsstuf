@@ -128,78 +128,70 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            var showLoading by remember { mutableStateOf(true) }
-            LaunchedEffect(Unit) {
-                kotlinx.coroutines.delay(1900)
-                showLoading = false
-            }
-            Box(Modifier.fillMaxSize()) {
+            val prefs = remember { getSharedPreferences("work_helper", 0) }
+            var intro by remember { mutableStateOf(savedInstanceState == null && prefs.getBoolean("intro_enabled",true)) }
+            if (intro) {
+                ArcticIntro(this@MainActivity, prefs.getBoolean("marine_sounds_enabled",true)) { intro=false }
+            } else {
                 WorkHelperApp()
-                if (showLoading) ShipLoadingOverlay()
             }
         }
     }
 }
 
 @Composable
-private fun ShipLoadingOverlay() {
-    val transition = rememberInfiniteTransition(label = "ship_loading")
-    val rocking by transition.animateFloat(
-        initialValue = -5f, targetValue = 5f,
-        animationSpec = infiniteRepeatable(tween(950, easing = androidx.compose.animation.core.EaseInOutSine), RepeatMode.Reverse),
-        label = "ship_rock"
-    )
-    val bobbing by transition.animateFloat(
-        initialValue = -4f, targetValue = 4f,
-        animationSpec = infiniteRepeatable(tween(1250, easing = androidx.compose.animation.core.EaseInOutSine), RepeatMode.Reverse),
-        label = "ship_bob"
-    )
-    val waveShift by transition.animateFloat(
-        initialValue = -12f, targetValue = 12f,
-        animationSpec = infiniteRepeatable(tween(1500, easing = androidx.compose.animation.core.EaseInOutSine), RepeatMode.Reverse),
-        label = "wave_shift"
-    )
-    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF061725)), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.width(220.dp).height(116.dp), contentAlignment = Alignment.Center) {
-                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                    val waterY = size.height * 0.72f
-                    val wave = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(0f, waterY + waveShift)
-                        cubicTo(size.width * .22f, waterY - 13f + waveShift, size.width * .34f, waterY + 13f + waveShift, size.width * .52f, waterY + waveShift)
-                        cubicTo(size.width * .7f, waterY - 12f + waveShift, size.width * .82f, waterY + 10f + waveShift, size.width, waterY - 2f + waveShift)
-                    }
-                    drawPath(wave, androidx.compose.ui.graphics.Color(0xFF35C6C8), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                    drawLine(androidx.compose.ui.graphics.Color(0x6658B8E8), androidx.compose.ui.geometry.Offset(18.dp.toPx(), waterY + 17.dp.toPx()), Offset(202.dp.toPx(), waterY + 17.dp.toPx()), strokeWidth = 1.5.dp.toPx())
-                }
-                androidx.compose.foundation.Canvas(Modifier.width(116.dp).height(92.dp).offset(y = bobbing.dp).rotate(rocking)) {
-                    val hull = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(size.width * .08f, size.height * .57f)
-                        lineTo(size.width * .91f, size.height * .57f)
-                        lineTo(size.width * .75f, size.height * .79f)
-                        quadraticTo(size.width * .5f, size.height * .9f, size.width * .25f, size.height * .79f)
-                        close()
-                    }
-                    drawPath(hull, androidx.compose.ui.graphics.Color(0xFF35C6C8))
-                    drawLine(androidx.compose.ui.graphics.Color(0xFFEAF7FA), Offset(size.width * .5f, size.height * .12f), Offset(size.width * .5f, size.height * .59f), strokeWidth = 2.5.dp.toPx())
-                    val sail = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(size.width * .46f, size.height * .17f)
-                        lineTo(size.width * .17f, size.height * .52f)
-                        lineTo(size.width * .46f, size.height * .52f)
-                        close()
-                    }
-                    drawPath(sail, androidx.compose.ui.graphics.Color(0xFFEAF7FA))
-                    val secondSail = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(size.width * .54f, size.height * .23f)
-                        lineTo(size.width * .82f, size.height * .52f)
-                        lineTo(size.width * .54f, size.height * .52f)
-                        close()
-                    }
-                    drawPath(secondSail, androidx.compose.ui.graphics.Color(0xFF79DCE0))
-                }
+private fun ArcticIntro(owner: ComponentActivity, sound: Boolean, finish: () -> Unit) {
+    val context = LocalContext.current
+    val currentFinish by rememberUpdatedState(finish)
+    val video = remember { android.widget.VideoView(context) }
+
+    androidx.activity.compose.BackHandler { currentFinish() }
+    DisposableEffect(video) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) {
+                video.stopPlayback()
+                currentFinish()
             }
-            Text("WORKHELPER", color = androidx.compose.ui.graphics.Color(0xFFEAF7FA), fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-            Text("Поднимаем паруса…", color = androidx.compose.ui.graphics.Color(0xFF8FAFC0), style = MaterialTheme.typography.bodySmall)
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose {
+            owner.lifecycle.removeObserver(observer)
+            video.setOnPreparedListener(null)
+            video.setOnCompletionListener(null)
+            video.stopPlayback()
+        }
+    }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(7500)
+        currentFinish()
+    }
+    Box(Modifier.fillMaxSize().background(Color(0xFF082431)),contentAlignment=Alignment.Center) {
+        androidx.compose.ui.viewinterop.AndroidView(
+            modifier=Modifier.fillMaxSize(),
+            factory={
+                android.widget.FrameLayout(it).apply {
+                    addView(video, android.widget.FrameLayout.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.Gravity.CENTER))
+                    video.setAudioFocusRequest(android.media.AudioManager.AUDIOFOCUS_NONE)
+                    video.setOnPreparedListener { player ->
+                        val volume=if(sound) 0.55f else 0f
+                        player.setVolume(volume,volume)
+                        video.start()
+                    }
+                    video.setOnCompletionListener { currentFinish() }
+                    video.setOnErrorListener { _,_,_ -> currentFinish(); true }
+                    runCatching {
+                        video.setVideoURI(android.net.Uri.parse("android.resource://"+context.packageName+"/"+R.raw.intro))
+                    }.onFailure { video.post { currentFinish() } }
+                }
+            })
+        Text("WorkHelper",Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top=30.dp),
+            color=Color.White,fontSize=26.sp,fontWeight=FontWeight.Bold)
+        Button(onClick=finish,modifier=Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom=24.dp),
+            colors=ButtonDefaults.buttonColors(containerColor=Color(0xED092438),contentColor=Color.White)) {
+            Text("Пропустить")
         }
     }
 }
@@ -210,6 +202,7 @@ fun WorkHelperApp() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("work_helper", 0) }
     val feedback = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var introEnabled by remember { mutableStateOf(prefs.getBoolean("intro_enabled",true)) }
     var motion by remember { mutableStateOf(prefs.getBoolean("home_motion",true)) }
     var hidden by remember { mutableStateOf(prefs.getBoolean("home_hidden",false)) }
     var homeMonth by remember { mutableStateOf(today()) }
@@ -1015,6 +1008,10 @@ Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(androidx.comp
                             }
                             Spacer(Modifier.height(8.dp))
                             Card { Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+Row(verticalAlignment=Alignment.CenterVertically) {
+    Text("Заставка с ледоколом", Modifier.weight(1f))
+    Switch(checked=introEnabled,onCheckedChange={ introEnabled=it; prefs.edit().putBoolean("intro_enabled",it).apply() })
+}
 Row(verticalAlignment=Alignment.CenterVertically) {
     Text("Анимации на главной", Modifier.weight(1f))
     Switch(checked=motion,onCheckedChange={ motion=it; prefs.edit().putBoolean("home_motion",it).apply() })
