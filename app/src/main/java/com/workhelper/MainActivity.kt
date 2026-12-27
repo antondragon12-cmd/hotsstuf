@@ -477,11 +477,11 @@ if(options!=null){
         outline = androidx.compose.ui.graphics.Color(0xFF60877F),
         outlineVariant = androidx.compose.ui.graphics.Color(0xFF305452)
     )) {
-        var playingIce by remember { mutableStateOf(false) }
-        if (playingIce) {
-            IceRunScreen { playingIce=false }
-            return@MaterialTheme
-        }
+        val voyage = remember { Voyage() }
+
+
+
+
         Scaffold(
             containerColor = seaNavy,
             topBar = {
@@ -498,8 +498,8 @@ Text("WorkHelper", fontWeight = FontWeight.Bold, style = MaterialTheme.typograph
                         }
                     } },
                     actions = {
-                        IconButton(onClick = { tab = 4 }) { Icon(Icons.Default.Settings, "Настройки") }
-if(tab!=0)                         IconButton(onClick = { assistantText = ""; assistantCommand = null; assistantMessage = "Скажи, что нужно сделать."; assistantOpen = true }) {
+                        IconButton(onClick = { tab = 5 }) { Icon(Icons.Default.Settings, "Настройки") }
+if(tab!=0 && tab!=4)                         IconButton(onClick = { assistantText = ""; assistantCommand = null; assistantMessage = "Скажи, что нужно сделать."; assistantOpen = true }) {
                             Icon(Icons.Default.Mic, "Морской помощник")
                         }
                     }
@@ -507,19 +507,20 @@ if(tab!=0)                         IconButton(onClick = { assistantText = ""; as
             },
             bottomBar = {
                 NavigationBar(containerColor = seaNavy, contentColor = seaTeal, tonalElevation = 0.dp) {
-                    listOf("Главная", "Табель", "Работы", "Склад").forEachIndexed { index, label ->
+                    listOf("Главная", "Табель", "Работы", "Склад", "Игра").forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = tab == index, onClick = { if (marineSoundsEnabled && tab != index) marineAudio.play(R.raw.splash); tab = index },
-                            icon = { Icon(when(index) { 0 -> Icons.Default.Home; 1 -> Icons.Default.CalendarMonth; 2 -> Icons.Default.Work; else -> Icons.Default.Inventory2 }, label) },
-                            label = { Text(label, fontWeight = if (tab == index) FontWeight.SemiBold else FontWeight.Normal) },
+                            icon = { Icon(when(index) { 0 -> Icons.Default.Home; 1 -> Icons.Default.CalendarMonth; 2 -> Icons.Default.Work; 3 -> Icons.Default.Inventory2; else -> Icons.Default.SportsEsports }, label) },
+                            label = { Text(label, maxLines=1, fontSize=11.sp, fontWeight = if (tab == index) FontWeight.SemiBold else FontWeight.Normal) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = seaTeal, selectedTextColor = seaTeal, indicatorColor = androidx.compose.ui.graphics.Color(0xFF204B46), unselectedIconColor = androidx.compose.ui.graphics.Color(0xFFAFD2C6), unselectedTextColor = androidx.compose.ui.graphics.Color(0xFFAFD2C6))
                         )
                     }
                 }
             },
         ) { padding ->
-            Column(Modifier.fillMaxSize().background(seaNavy).padding(padding).padding(horizontal = 14.dp, vertical = 8.dp).then(if(tab != 2 && tab != 3) Modifier.verticalScroll(key(tab) { rememberScrollState() }) else Modifier)) {
+            Column(Modifier.fillMaxSize().background(seaNavy).padding(padding).padding(horizontal = 14.dp, vertical = 8.dp).then(if(tab != 2 && tab != 3 && tab != 4) Modifier.verticalScroll(key(tab) { rememberScrollState() }) else Modifier)) {
                 when(tab) {
+                    4 -> IceRunScreen(voyage) { tab=0 }
                     0 -> {
                         val earnedAll = shifts.sumOf { it.hours * it.rate }
                         val paidAll = payments.sumOf { it.amount }
@@ -628,11 +629,11 @@ key(timerId) {
                             }
                         }
                     }
-                    OutlinedButton(onClick={playingIce=true},modifier=Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.PlayArrow,null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Ледовый рейс · Игра на 60 секунд")
-                    }
+
+
+
+
+
 if(analytics) MonthReview(shifts,homeMonth,hidden)
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         Text("Последние смены",Modifier.weight(1f),fontWeight=FontWeight.Bold,fontSize=19.sp)
