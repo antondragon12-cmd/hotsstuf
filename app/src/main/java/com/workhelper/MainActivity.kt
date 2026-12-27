@@ -9,8 +9,6 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
 import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioTrack
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
@@ -208,6 +206,8 @@ private fun ArcticIntro(owner: ComponentActivity, sound: Boolean, finish: () -> 
 fun WorkHelperApp(model:JournalModel,initial:Map<String,String>) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("work_helper", 0) }
+    val marineAudio = remember(context) { MarineAudio(context.applicationContext) }
+    DisposableEffect(marineAudio) { onDispose { marineAudio.release() } }
 val scope=rememberCoroutineScope()
 var timerRate by remember { mutableStateOf<Double?>(null) }
 var timerId by remember { mutableIntStateOf(0) }
@@ -504,7 +504,7 @@ if(tab!=0)                         IconButton(onClick = { assistantText = ""; as
                 NavigationBar(containerColor = seaNavy, contentColor = seaTeal, tonalElevation = 0.dp) {
                     listOf("Главная", "Табель", "Работы", "Склад").forEachIndexed { index, label ->
                         NavigationBarItem(
-                            selected = tab == index, onClick = { if (marineSoundsEnabled && tab != index) playMarineSound("sonar"); tab = index },
+                            selected = tab == index, onClick = { if (marineSoundsEnabled && tab != index) marineAudio.play(R.raw.splash); tab = index },
                             icon = { Icon(when(index) { 0 -> Icons.Default.Home; 1 -> Icons.Default.CalendarMonth; 2 -> Icons.Default.Work; else -> Icons.Default.Inventory2 }, label) },
                             label = { Text(label, fontWeight = if (tab == index) FontWeight.SemiBold else FontWeight.Normal) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = seaTeal, selectedTextColor = seaTeal, indicatorColor = androidx.compose.ui.graphics.Color(0xFF204B46), unselectedIconColor = androidx.compose.ui.graphics.Color(0xFFAFD2C6), unselectedTextColor = androidx.compose.ui.graphics.Color(0xFFAFD2C6))
@@ -973,18 +973,23 @@ Row(verticalAlignment=Alignment.CenterVertically) {
                                     Spacer(Modifier.width(8.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text("Морские звуки",fontWeight=FontWeight.SemiBold)
-                                        Text("Сонар, корабельный звон и гудок",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("Гудок, колокол и шум волн",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     Switch(checked=marineSoundsEnabled,onCheckedChange={
                                         marineSoundsEnabled=it
                                         prefs.edit().putBoolean("marine_sounds_enabled",it).apply()
-                                        if(it) playMarineSound("bell")
+                                        if(it) marineAudio.play(R.raw.bell) else marineAudio.stop()
                                     })
                                 }
                                 if(marineSoundsEnabled) {
-                                    TextButton(onClick={playMarineSound("wave");playMarineSound("bell")}) {
-                                        Icon(Icons.Default.Waves,null); Spacer(Modifier.width(6.dp)); Text("Проверить звуки")
+                                    FlowRow {
+                                        listOf("Смена" to R.raw.horn, "Работа" to R.raw.bell,
+                                            "Выплата" to R.raw.pay, "Вкладки" to R.raw.splash,
+                                            "Заставка" to R.raw.surf).forEach { (label,id) ->
+                                            TextButton(onClick={ marineAudio.play(id) }) { Text(label) }
+                                        }
                                     }
+                                    Text("Волны — Luftrum, Oceanwavescrushing.ogg (фрагменты в обработке)\nhttps://freesound.org/people/Luftrum/sounds/48412/\nhttps://creativecommons.org/licenses/by/3.0/\nГудок Albatros — Tvabutzku1234 · Колокол — Membeth (CC0)", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             } }
                             Card { Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -1217,7 +1222,7 @@ if(recovery) AlertDialog(onDismissRequest={recovery=false},title={Text("Заме
                     workRecords=if(editingWorkIndex>=0) workRecords.toMutableList().also { it[editingWorkIndex]=updated } else workRecords+updated
                     editingWorkIndex=-1
                     saveWorkRecords()
-                    if (marineSoundsEnabled && editingWorkIndex < 0) playMarineSound("bell")
+                    if (marineSoundsEnabled && editingWorkIndex < 0) marineAudio.play(R.raw.bell)
                     showWorkDialog=false
                 } else warn("Проверь судно, вид работы, объём и часы")
             }) { Text("Сохранить") }},
@@ -1389,7 +1394,7 @@ if(timerRate!=null){
     timerRate=null
 }
 feedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                    if (isNewShift && marineSoundsEnabled) playShipHorn()
+                    if (isNewShift && marineSoundsEnabled) marineAudio.play(R.raw.horn)
                     showShiftDialog=false
                 } else warn("Проверь часы. Суммарно за сутки допустимо до 24 ч")
             }) { Text("Сохранить") }},
@@ -1411,7 +1416,7 @@ feedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedback
                     payments=if(editingPaymentIndex>=0) payments.toMutableList().also { it[editingPaymentIndex]=updated } else payments+updated
                     editingPaymentIndex=-1
                     savePayments()
-                    if (marineSoundsEnabled && editingPaymentIndex < 0) playMarineSound("metal")
+                    if (marineSoundsEnabled && editingPaymentIndex < 0) marineAudio.play(R.raw.pay)
                     showPaymentDialog=false
                 } else warn("Введи сумму больше нуля")
             }) { Text("Сохранить") }},
@@ -1669,120 +1674,29 @@ fun EntryList(entries:List<Entry>) {
 }
 
 
-private fun playMarineSound(kind: String) {
-    Thread {
-        val sampleRate = 44100
-        val duration = when (kind) { "sonar" -> 0.72; "wave" -> 1.25; "metal" -> 0.48; else -> 1.05 }
-        val count = (sampleRate * duration).toInt()
-        val samples = ShortArray(count)
-        for (i in 0 until count) {
-            val t = i.toDouble() / sampleRate
-            val value = when (kind) {
-                "sonar" -> {
-                    val first = kotlin.math.sin(2.0 * Math.PI * 920.0 * t) * kotlin.math.exp(-t * 5.2)
-                    val echoT = (t - 0.24).coerceAtLeast(0.0)
-                    val echo = if (t >= 0.24) kotlin.math.sin(2.0 * Math.PI * 1320.0 * echoT) * kotlin.math.exp(-echoT * 6.5) * 0.42 else 0.0
-                    (first + echo) * 0.34
-                }
-                "wave" -> {
-                    val swell = 0.5 + 0.5 * kotlin.math.sin(2.0 * Math.PI * 0.8 * t)
-                    val wash = kotlin.math.sin(2.0 * Math.PI * 73.0 * t) * 0.28 +
-                        kotlin.math.sin(2.0 * Math.PI * 97.0 * t) * 0.18 +
-                        kotlin.math.sin(2.0 * Math.PI * 131.0 * t) * 0.12
-                    val texture = kotlin.math.sin(2.0 * Math.PI * 317.0 * t) * kotlin.math.sin(2.0 * Math.PI * 23.0 * t) * 0.08
-                    (wash + texture) * swell * (1.0 - t / duration) * 0.55
-                }
-                "metal" -> {
-                    val decay = kotlin.math.exp(-t * 8.0)
-                    (kotlin.math.sin(2.0 * Math.PI * 740.0 * t) * 0.5 +
-                        kotlin.math.sin(2.0 * Math.PI * 1110.0 * t) * 0.28 +
-                        kotlin.math.sin(2.0 * Math.PI * 1480.0 * t) * 0.14) * decay * 0.42
-                }
-                else -> {
-                    val decay = kotlin.math.exp(-t * 2.8)
-                    (kotlin.math.sin(2.0 * Math.PI * 620.0 * t) * 0.5 +
-                        kotlin.math.sin(2.0 * Math.PI * 930.0 * t) * 0.32 +
-                        kotlin.math.sin(2.0 * Math.PI * 1240.0 * t) * 0.18) * decay * 0.38
-                }
-            }
-            val fadeIn = (t / 0.025).coerceIn(0.0, 1.0)
-            val fadeOut = ((duration - t) / 0.08).coerceIn(0.0, 1.0)
-            samples[i] = (value * fadeIn * fadeOut * Short.MAX_VALUE).toInt()
-                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+private class MarineAudio(context: android.content.Context) {
+    private val pool = android.media.SoundPool.Builder().setMaxStreams(1)
+        .setAudioAttributes(AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
+    private val samples = listOf(R.raw.horn,R.raw.bell,R.raw.pay,R.raw.splash,R.raw.surf)
+        .associateWith { pool.load(context,it,1) }
+    private var stream = 0
+    fun stop() {
+        if(stream != 0) pool.stop(stream)
+        stream = 0
+    }
+    fun play(id:Int) {
+        stop()
+        val gain = when(id) {
+            R.raw.splash -> 0.45f
+            R.raw.horn -> 0.7f
+            else -> 0.82f
         }
-        var track: AudioTrack? = null
-        try {
-            val minBuffer = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
-            track = AudioTrack.Builder()
-                .setAudioAttributes(AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-                .setAudioFormat(AudioFormat.Builder().setSampleRate(sampleRate)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-                .setBufferSizeInBytes(maxOf(minBuffer, samples.size * 2))
-                .setTransferMode(AudioTrack.MODE_STATIC).build()
-            track.write(samples, 0, samples.size)
-            track.play()
-            Thread.sleep((duration * 1000).toLong() + 120)
-        } catch (_: Exception) {
-        } finally {
-            runCatching { track?.stop() }
-            runCatching { track?.release() }
-        }
-    }.start()
+        stream = pool.play(samples.getValue(id),gain,gain,1,0,1f)
+    }
+    fun release() = pool.release()
 }
-
-private fun playShipHorn() {
-    Thread {
-        val sampleRate = 44100
-        val durationSeconds = 1.6
-        val count = (sampleRate * durationSeconds).toInt()
-        val samples = ShortArray(count)
-        for (i in 0 until count) {
-            val t = i.toDouble() / sampleRate
-            val fadeIn = (t / 0.12).coerceIn(0.0, 1.0)
-            val fadeOut = ((durationSeconds - t) / 0.28).coerceIn(0.0, 1.0)
-            val envelope = fadeIn * fadeOut
-            val fundamental = kotlin.math.sin(2.0 * Math.PI * 110.0 * t)
-            val secondTone = kotlin.math.sin(2.0 * Math.PI * 146.83 * t)
-            val harmonics = 0.22 * kotlin.math.sin(2.0 * Math.PI * 220.0 * t)
-            val value = (fundamental * 0.42 + secondTone * 0.42 + harmonics) * envelope * 0.72
-            samples[i] = (value * Short.MAX_VALUE).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
-        }
-        var track: AudioTrack? = null
-        try {
-            val minBuffer = AudioTrack.getMinBufferSize(
-                sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT
-            )
-            track = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setSampleRate(sampleRate)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .build()
-                )
-                .setBufferSizeInBytes(maxOf(minBuffer, samples.size * 2))
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .build()
-            track.write(samples, 0, samples.size)
-            track.play()
-            Thread.sleep((durationSeconds * 1000).toLong() + 150)
-        } catch (_: Exception) {
-        } finally {
-            runCatching { track?.stop() }
-            runCatching { track?.release() }
-        }
-    }.start()
-}
-
 
 fun parseVoiceCommand(raw: String): VoiceCommand {
     val t = raw.lowercase(Locale("ru")).replace("ё","е")
