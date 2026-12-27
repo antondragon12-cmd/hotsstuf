@@ -36,11 +36,11 @@ import kotlinx.coroutines.delay
 import java.text.NumberFormat
 import java.util.Locale
 
-private val Steel = Color(0xFF365565)
-private val Wall = Color(0xFF122936)
-private val BeamLight = Color(0xFF4F7786)
-private val BeamDark = Color(0xFF1E3644)
-private val Mint = Color(0xFF65E6D0)
+private val Steel = Color(0xFF385F59)
+private val Wall = Color(0xFF14363D)
+private val BeamLight = Color(0xFF59867D)
+private val BeamDark = Color(0xFF193E3E)
+private val Mint = Color(0xFF79E2C2)
 private val Amber = Color(0xFFF6BE70)
 
 internal fun stockNeedsRefill(item: StockItem): Boolean =
@@ -222,29 +222,29 @@ internal fun WarehouseScreen(
 private fun ContainerRoof(title: String) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart=18.dp,topEnd=18.dp))
         .background(Brush.verticalGradient(listOf(BeamLight,Steel,BeamDark)))) {
-        Box(Modifier.fillMaxWidth().height(8.dp).background(Color(0xFF587984)))
+        Box(Modifier.fillMaxWidth().height(8.dp).background(Color(0xFF62877D)))
         Row(Modifier.fillMaxWidth().padding(horizontal=13.dp,vertical=10.dp),
             horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.Inventory2,null,tint=Color(0xFFE0EDF1),modifier=Modifier.size(19.dp))
-                Text(title,color=Color(0xFFE0EDF1),fontWeight=FontWeight.SemiBold)
+                Icon(Icons.Default.Inventory2,null,tint=Color(0xFFF2FCF8),modifier=Modifier.size(19.dp))
+                Text(title,color=Color(0xFFF2FCF8),fontWeight=FontWeight.SemiBold)
             }
-            Text("Нажми на стеллаж",color=Color(0xFFC5D9DE),style=MaterialTheme.typography.labelSmall)
+            Text("Нажми на стеллаж",color=Color(0xFFAFD2C6),style=MaterialTheme.typography.labelSmall)
         }
-        Box(Modifier.fillMaxWidth().height(5.dp).background(Color(0xFF071821)))
+        Box(Modifier.fillMaxWidth().height(5.dp).background(Color(0xFF081C22)))
     }
 }
 
 @Composable
 private fun ContainerInterior(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxWidth().drawBehind {
-        drawRect(Brush.horizontalGradient(listOf(Color(0xFF0C1D25),Wall,Wall,Color(0xFF0C1D25))))
+        drawRect(Brush.horizontalGradient(listOf(Color(0xFF0C2428),Wall,Wall,Color(0xFF0C2428))))
         // Corrugated steel wall, fixed corner posts and their highlights.
         val pitch=14.dp.toPx()
         var x=11.dp.toPx()
         while(x<size.width-9.dp.toPx()) {
-            drawRect(Color(0xFF203D4C),Offset(x,0f),Size(3.dp.toPx(),size.height))
-            drawRect(Color(0xFF091A25),Offset(x+3.dp.toPx(),0f),Size(1.dp.toPx(),size.height))
+            drawRect(Color(0xFF23464A),Offset(x,0f),Size(3.dp.toPx(),size.height))
+            drawRect(Color(0xFF081C22),Offset(x+3.dp.toPx(),0f),Size(1.dp.toPx(),size.height))
             x+=pitch
         }
         val post=9.dp.toPx()
@@ -258,7 +258,7 @@ private fun ContainerInterior(content: @Composable () -> Unit) {
 @Composable
 private fun ContainerFloor() {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart=16.dp,bottomEnd=16.dp))) {
-        Box(Modifier.fillMaxWidth().height(9.dp).background(Color(0xFF59656B)))
+        Box(Modifier.fillMaxWidth().height(9.dp).background(Color(0xFF536E68)))
         Box(Modifier.fillMaxWidth().height(12.dp).background(Brush.verticalGradient(listOf(BeamLight,BeamDark))))
     }
 }
@@ -287,16 +287,16 @@ private fun WarehouseRack(item: StockItem, fresh: Boolean, onOpen: () -> Unit, m
         }
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
-                .background(Color(0xFF091B26)).padding(horizontal=9.dp,vertical=9.dp),
+                .background(Color(0xFF081C22)).padding(horizontal=9.dp,vertical=9.dp),
             verticalArrangement=Arrangement.spacedBy(3.dp)
         ) {
-            Text(item.name,style=MaterialTheme.typography.labelLarge,fontWeight=FontWeight.SemiBold,color=Color(0xFFF3F8FB),
+            Text(item.name,style=MaterialTheme.typography.labelLarge,fontWeight=FontWeight.SemiBold,color=Color(0xFFF2FCF8),
                 minLines=2,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text("${stockNumber(item.quantity)} ${item.unit}",
                 style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=color,
                 maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(if(item.quantity<=0) "Нет в наличии" else if(low) "Пополнить" else "В наличии",
-                color=if(low) Amber else Color(0xFFB2C7CE),style=MaterialTheme.typography.labelSmall)
+                color=if(low) Amber else Color(0xFFAFD2C6),style=MaterialTheme.typography.labelSmall)
         }
     }
 }

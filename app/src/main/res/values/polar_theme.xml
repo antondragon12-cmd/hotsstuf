@@ -1,0 +1,14 @@
+<resources>
+<style name="PolarApp" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">#081C22</item>
+    <item name="android:statusBarColor">#081C22</item>
+    <item name="android:navigationBarColor">#081C22</item>
+    <item name="android:colorAccent">#79E2C2</item>
+</style>
+<style name="PolarCalendar" parent="@android:style/Theme.Material.Dialog.Alert">
+    <item name="android:colorAccent">#79E2C2</item>
+    <item name="android:colorPrimary">#14363D</item>
+    <item name="android:colorBackground">#081C22</item>
+    <item name="android:colorBackgroundFloating">#14363D</item>
+</style>
+</resources>

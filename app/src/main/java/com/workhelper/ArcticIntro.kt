@@ -83,8 +83,8 @@ internal fun ArcticTitle() {
         val size = minOf(maxWidth.value * 0.139f, maxHeight.value * 0.082f, 92f)
         val fade = if (wide) 0.32f else 0.42f
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            0f to Color(0xF0042234),
-            fade * 0.48f to Color(0xB0053347),
+            0f to Color(0xF0081C22),
+            fade * 0.48f to Color(0xB014363D),
             fade to Color.Transparent
         )))
         Column(
@@ -99,12 +99,12 @@ internal fun ArcticTitle() {
             // Fixed-proportion wordmark independent of the system body-text scale.
             val em = size / density.fontScale
             Text(buildAnnotatedString {
-                withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) { append("Work") }
-                withStyle(SpanStyle(color = Color(0xFF81F6E2), fontWeight = FontWeight.Medium)) { append("Helper") }
+                withStyle(SpanStyle(color = Color(0xFFF2FCF8), fontWeight = FontWeight.Bold)) { append("Work") }
+                withStyle(SpanStyle(color = Color(0xFF79E2C2), fontWeight = FontWeight.Medium)) { append("Helper") }
             }, fontSize = em.sp, lineHeight = (em * 1.13f).sp,
                 letterSpacing = (-em * 0.045f).sp, maxLines = 1, softWrap = false)
             Spacer(Modifier.height((size * 0.10f).dp))
-            Text("РАБОЧИЙ ПОМОЩНИК", color = Color(0xFFE0F8FD),
+            Text("РАБОЧИЙ ПОМОЩНИК", color = Color(0xFFF2FCF8),
                 fontSize = (em * 0.207f).sp, lineHeight = (em * 0.27f).sp,
                 letterSpacing = (em * 0.066f).sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }

@@ -143,10 +143,10 @@ class MainActivity : ComponentActivity() {
 val data by model.loaded.collectAsState()
 val failure by model.failure.collectAsState()
 when {
-    failure -> Box(Modifier.fillMaxSize().background(Color(0xFF112436)),contentAlignment=Alignment.Center){
-        Text("Ошибка базы данных. Закрой приложение и проверь свободное место. Не удаляй приложение.",Modifier.padding(28.dp),color=Color.White)
+    failure -> Box(Modifier.fillMaxSize().background(Color(0xFF081C22)),contentAlignment=Alignment.Center){
+        Text("Ошибка базы данных. Закрой приложение и проверь свободное место. Не удаляй приложение.",Modifier.padding(28.dp),color=Color(0xFFF2FCF8))
     }
-    data==null -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){ CircularProgressIndicator() }
+    data==null -> Box(Modifier.fillMaxSize().background(Color(0xFF081C22)),contentAlignment=Alignment.Center){ CircularProgressIndicator(color=Color(0xFF79E2C2)) }
     else -> WorkHelperApp(model,data!!)
 }
             }
@@ -181,7 +181,7 @@ private fun ArcticIntro(owner: ComponentActivity, sound: Boolean, finish: () -> 
         kotlinx.coroutines.delay(7500)
         currentFinish()
     }
-    Box(Modifier.fillMaxSize().background(Color(0xFF082431)),contentAlignment=Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF081C22)),contentAlignment=Alignment.Center) {
         androidx.compose.ui.viewinterop.AndroidView(
             modifier=Modifier.fillMaxSize(),
             factory={
@@ -212,7 +212,6 @@ val scope=rememberCoroutineScope()
 var timerRate by remember { mutableStateOf<Double?>(null) }
 var timerId by remember { mutableIntStateOf(0) }
 var confirmStock by remember { mutableIntStateOf(-1) }
-var accent by remember { mutableIntStateOf(prefs.getInt("accent",0)) }
 var analytics by remember {mutableStateOf(prefs.getBoolean("analytics",true))}
 var recovery by remember {mutableStateOf(false)}
 fun warn(msg:String){android.widget.Toast.makeText(context,msg,android.widget.Toast.LENGTH_LONG).show()}
@@ -403,8 +402,7 @@ if(options!=null){
     motion=options.optBoolean("home_motion",true)
     hidden=options.optBoolean("home_hidden",false)
     analytics=options.optBoolean("analytics",true)
-    accent=options.optInt("accent",0).coerceIn(0,2)
-    editor.putBoolean("intro_enabled",introEnabled).putBoolean("home_motion",motion).putBoolean("home_hidden",hidden).putBoolean("analytics",analytics).putInt("accent",accent).apply()
+    editor.putBoolean("intro_enabled",introEnabled).putBoolean("home_motion",motion).putBoolean("home_hidden",hidden).putBoolean("analytics",analytics).apply()
 }
                 entries = loadEntries(entriesArray.toString())
                 shifts = loadShifts(shiftsArray.toString())
@@ -446,34 +444,38 @@ if(options!=null){
         if (!spoken.isNullOrBlank()) { assistantText = spoken; assistantCommand = parseVoiceCommand(spoken); assistantMessage = assistantCommand?.summary ?: "Не распознано" }
     }
 
-    // Marine Premium 2.0 — единая палитра интерфейса
-    val daytime = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) in 7..18
-    val seaNavy = if(daytime) Color(0xFF0B151D) else Color(0xFF070C11)
-    val deepBlue = if(daytime) Color(0xFF192B38) else Color(0xFF111D27)
-val seaTeal=listOf(Color(0xFF52F1D0),Color(0xFF85CDFF),Color(0xFFFFC179))[accent]
-    val steelBlue = Color(0xFFADC2CF)
-    val surfaceRaised = Color(0xFF1D3140)
-    val brightText = Color(0xFFF4FAFF)
+    // Polar Mint · Wada 202
+    val seaNavy = Color(0xFF081C22)
+    val deepBlue = Color(0xFF102C31)
+    val seaTeal = Color(0xFF79E2C2)
+    val steelBlue = Color(0xFFAFD2C6)
+    val surfaceRaised = Color(0xFF14363D)
+    val brightText = Color(0xFFF2FCF8)
 
     MaterialTheme(
         shapes = androidx.compose.material3.Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp)),
         colorScheme = darkColorScheme(
-        primary = seaTeal,
+        primary = seaTeal, surfaceTint = seaTeal, onSecondary = seaNavy,
+        tertiaryContainer = surfaceRaised, onTertiaryContainer = brightText, onTertiary = seaNavy,
+        surfaceContainerLowest = seaNavy, surfaceDim = seaNavy, surfaceBright = Color(0xFF24494A),
+        inverseSurface = brightText, inverseOnSurface = seaNavy, inversePrimary = Color(0xFF165F51),
+        error = Color(0xFFFFB5A7), onError = Color(0xFF401810),
+        errorContainer = Color(0xFF542B24), onErrorContainer = Color(0xFFFFDDD6),
             primaryContainer = seaTeal, onPrimaryContainer = seaNavy,
             secondaryContainer = surfaceRaised, onSecondaryContainer = brightText,
             surfaceContainer = deepBlue, surfaceContainerHigh = surfaceRaised,
             surfaceContainerHighest = surfaceRaised, surfaceContainerLow = deepBlue,
-        onPrimary = androidx.compose.ui.graphics.Color(0xFF03252B),
-        secondary = androidx.compose.ui.graphics.Color(0xFF83E2DC),
-        tertiary = androidx.compose.ui.graphics.Color(0xFFFFC58A),
+        onPrimary = androidx.compose.ui.graphics.Color(0xFF081C22),
+        secondary = androidx.compose.ui.graphics.Color(0xFF79E2C2),
+        tertiary = androidx.compose.ui.graphics.Color(0xFFBAE5AA),
         background = seaNavy,
         surface = deepBlue,
         surfaceVariant = surfaceRaised,
         onSurfaceVariant = steelBlue,
         onBackground = brightText,
         onSurface = brightText,
-        outline = androidx.compose.ui.graphics.Color(0xFF29475A),
-        outlineVariant = androidx.compose.ui.graphics.Color(0xFF1D394D)
+        outline = androidx.compose.ui.graphics.Color(0xFF60877F),
+        outlineVariant = androidx.compose.ui.graphics.Color(0xFF305452)
     )) {
         Scaffold(
             containerColor = seaNavy,
@@ -505,7 +507,7 @@ if(tab!=0)                         IconButton(onClick = { assistantText = ""; as
                             selected = tab == index, onClick = { if (marineSoundsEnabled && tab != index) playMarineSound("sonar"); tab = index },
                             icon = { Icon(when(index) { 0 -> Icons.Default.Home; 1 -> Icons.Default.CalendarMonth; 2 -> Icons.Default.Work; else -> Icons.Default.Inventory2 }, label) },
                             label = { Text(label, fontWeight = if (tab == index) FontWeight.SemiBold else FontWeight.Normal) },
-                            colors = NavigationBarItemDefaults.colors(selectedIconColor = seaTeal, selectedTextColor = seaTeal, indicatorColor = androidx.compose.ui.graphics.Color(0xFF113534), unselectedIconColor = androidx.compose.ui.graphics.Color(0xFF9EB6C5), unselectedTextColor = androidx.compose.ui.graphics.Color(0xFF9EB6C5))
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = seaTeal, selectedTextColor = seaTeal, indicatorColor = androidx.compose.ui.graphics.Color(0xFF204B46), unselectedIconColor = androidx.compose.ui.graphics.Color(0xFFAFD2C6), unselectedTextColor = androidx.compose.ui.graphics.Color(0xFFAFD2C6))
                         )
                     }
                 }
@@ -528,9 +530,9 @@ if(tab!=0)                         IconButton(onClick = { assistantText = ""; as
                 val animated by animateFloatAsState(balance.toFloat(),tween(if(motion) 450 else 0),label="balance")
                 fun price(amount:Double) = if(hidden) "••••" else money(amount)
                 val panel = RoundedCornerShape(20.dp)
-                val outline = androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF233745))
+                val outline = androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF315451))
                 Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Surface(shape=panel,color=Color(0xFF042131),border=outline) {
+                    Surface(shape=panel,color=Color(0xFF14363D),border=outline) {
                         Box(Modifier.fillMaxWidth()) {
                             Box(Modifier.matchParentSize(), contentAlignment=Alignment.CenterEnd) {
                                 IcebreakerScene(
@@ -539,8 +541,8 @@ if(tab!=0)                         IconButton(onClick = { assistantText = ""; as
                                 )
                             }
                             Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
-                                0f to Color(0xFF031C2A),.37f to Color(0xFF031C2A),
-                                .57f to Color(0xCA031C2A),.79f to Color.Transparent)))
+                                0f to Color(0xFF14363D),.37f to Color(0xFF14363D),
+                                .57f to Color(0xCA14363D),.79f to Color.Transparent)))
                             Column(Modifier.fillMaxWidth().padding(16.dp,8.dp,12.dp,20.dp)) {
                                 Row(verticalAlignment=Alignment.CenterVertically) {
                                     Text(if(balance<0) "Переплата" else "К получению",fontWeight=FontWeight.SemiBold)
@@ -552,7 +554,7 @@ if(tab!=0)                         IconButton(onClick = { assistantText = ""; as
                                 val figure=price(kotlin.math.abs(if(animated==balance.toFloat()) balance else animated.toDouble()))
                                 Text(figure,fontSize=if(figure.length>9) 26.sp else 34.sp,lineHeight=38.sp,fontWeight=FontWeight.ExtraBold)
                                 Spacer(Modifier.height(14.dp))
-                                HorizontalDivider(Modifier.fillMaxWidth(.59f),color=Color(0x557AABBD))
+                                HorizontalDivider(Modifier.fillMaxWidth(.59f),color=Color(0x55AFD2C6))
                                 Spacer(Modifier.height(12.dp))
                                 Row(Modifier.fillMaxWidth(.72f),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                                     listOf("Начислено" to earnedAll,"Выплачено" to paidAll).forEach { (name,value) ->
@@ -613,7 +615,7 @@ key(timerId) {
                                 }
                                 if(goal>0 && !hidden) {
                                     Spacer(Modifier.height(9.dp))
-                                    LinearProgressIndicator(progress={fill},modifier=Modifier.fillMaxWidth().height(8.dp),trackColor=Color(0xFF304954))
+                                    LinearProgressIndicator(progress={fill},modifier=Modifier.fillMaxWidth().height(8.dp),trackColor=Color(0xFF335957))
                                 }
                                 Spacer(Modifier.height(6.dp))
                                 Text(if(goal>0) price(earned)+" из "+price(goal.toDouble()) else "За месяц начислено "+price(earned),color=steelBlue,fontSize=13.sp)
@@ -629,7 +631,7 @@ if(analytics) MonthReview(shifts,homeMonth,hidden)
                     period.asReversed().sortedByDescending { parseDate(it.date)?.time ?: 0L }.take(3).forEach { item ->
                         Surface(shape=RoundedCornerShape(16.dp),color=deepBlue,border=outline) {
                             Row(Modifier.fillMaxWidth().padding(13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)) {
-                                Surface(color=Color(0xFF093B40),shape=RoundedCornerShape(11.dp)) {
+                                Surface(color=Color(0xFF204B46),shape=RoundedCornerShape(11.dp)) {
                                     Icon(Icons.Default.Schedule,null,Modifier.padding(9.dp),tint=seaTeal)
                                 }
                                 Column(Modifier.weight(1f)) {
@@ -953,12 +955,7 @@ Surface(shape=RoundedCornerShape(18.dp),color=deepBlue) {
                             Spacer(Modifier.height(8.dp))
                             Card { Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
 Text("WorkHelper 4.0",fontWeight=FontWeight.Bold)
-Text("Цвет акцента",style=MaterialTheme.typography.bodyMedium)
-Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-    listOf("Мята","Лёд","Песок").forEachIndexed{i,name->
-        FilterChip(selected=accent==i,onClick={accent=i;prefs.edit().putInt("accent",i).apply()},label={Text(name)})
-    }
-}
+Text("Полярная мята · №202",color=seaTeal,style=MaterialTheme.typography.bodyMedium)
 Row(verticalAlignment=Alignment.CenterVertically){
     Text("Аналитика месяца",Modifier.weight(1f))
     Switch(checked=analytics,onCheckedChange={analytics=it;prefs.edit().putBoolean("analytics",it).apply()})
@@ -1487,13 +1484,13 @@ Surface(modifier=Modifier.fillMaxWidth().then(swipe),shape=RoundedCornerShape(22
                 }
                 IconButton(onClick={onMonthChange(1)}) { Icon(Icons.Default.ChevronRight, "Следующий месяц") }
             }
-Surface(shape=RoundedCornerShape(14.dp),color=Color(0xFF093540)) {
+Surface(shape=RoundedCornerShape(14.dp),color=Color(0xFF14363D)) {
     Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
         listOf("Смен" to monthShifts.size.toString(),"Часов" to formatHours(monthHours),"Часов за смену" to (if(monthShifts.isEmpty()) "—" else formatHours(monthHours/monthShifts.size)+" ч")).forEachIndexed { index, pair ->
             Column(Modifier.weight(if(index==2) 1.8f else 1f),horizontalAlignment=Alignment.CenterHorizontally) {
-                Text(pair.first,color=Color(0xFFB4CFD8),style=MaterialTheme.typography.labelMedium)
+                Text(pair.first,color=Color(0xFFAFD2C6),style=MaterialTheme.typography.labelMedium)
                 Text(pair.second,fontWeight=FontWeight.Bold,fontSize=if(pair.second.length>9) 15.sp else 18.sp,
-                    color=if(index==2) MaterialTheme.colorScheme.primary else Color.White)
+                    color=if(index==2) MaterialTheme.colorScheme.primary else Color(0xFFF2FCF8))
             }
         }
     }
@@ -1533,8 +1530,8 @@ Spacer(Modifier.height(3.dp))
  border = if (isToday && !selected) androidx.compose.foundation.BorderStroke(1.dp, teal) else null,
                                 color=when {
                                     selected -> MaterialTheme.colorScheme.primaryContainer
-worked!=null -> Color(0xFF10423F)
-plannedWork -> Color(0xFF1E364E)
+worked!=null -> Color(0xFF1B5147)
+plannedWork -> Color(0xFF284647)
                                     holiday -> MaterialTheme.colorScheme.error.copy(alpha=0.10f)
                                     weekend -> MaterialTheme.colorScheme.tertiary.copy(alpha=0.08f)
                                     isToday -> MaterialTheme.colorScheme.surfaceVariant
@@ -1549,7 +1546,7 @@ plannedWork -> Color(0xFF1E364E)
                                             color=if(selected) MaterialTheme.colorScheme.onPrimaryContainer else teal, fontSize=10.sp, maxLines=1)
                                     } else if(plannedWork) {
                                         Text("ПЛАН", style=MaterialTheme.typography.labelSmall,
-                                            color=if(selected) MaterialTheme.colorScheme.onPrimaryContainer else Color(0xFF9CD2FF), fontSize=10.sp, maxLines=1)
+                                            color=if(selected) MaterialTheme.colorScheme.onPrimaryContainer else Color(0xFFB9E7D7), fontSize=10.sp, maxLines=1)
                                     } else {
                                         Spacer(Modifier.height(3.dp))
                                     }
@@ -1573,7 +1570,7 @@ plannedWork -> Color(0xFF1E364E)
                 Surface(Modifier.size(8.dp), shape=RoundedCornerShape(4.dp), color=MaterialTheme.colorScheme.primary) {}
                 Text("Есть смена", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
                 if(cycleEnabled) {
-                    Surface(Modifier.size(8.dp),shape=RoundedCornerShape(4.dp),color=Color(0xFF9CD2FF)) {}
+                    Surface(Modifier.size(8.dp),shape=RoundedCornerShape(4.dp),color=Color(0xFFB9E7D7)) {}
                     Text("План",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Spacer(Modifier.weight(1f))
@@ -1617,7 +1614,7 @@ fun DatePickerButton(label: String, date: String, onDateSelected: (String) -> Un
         val initial = parseDate(date) ?: Date()
         val calendar = Calendar.getInstance().apply { time = initial }
         DatePickerDialog(
-            context,
+            context, R.style.PolarCalendar,
             { _, year, month, day ->
                 onDateSelected(String.format(Locale("ru"), "%02d.%02d.%04d", day, month + 1, year))
             },
