@@ -537,6 +537,7 @@ if(tab!=0)                         IconButton(onClick = { assistantText = ""; as
                             Box(Modifier.matchParentSize(), contentAlignment=Alignment.CenterEnd) {
                                 IcebreakerScene(
                                     motion=motion,
+                                    signal={ ship -> if(marineSoundsEnabled) marineAudio.play(if(ship) R.raw.horn else R.raw.splash) },
                                     modifier=Modifier.fillMaxHeight().fillMaxWidth(.65f)
                                 )
                             }
@@ -965,7 +966,10 @@ Row(verticalAlignment=Alignment.CenterVertically) {
     Switch(checked=introEnabled,onCheckedChange={ introEnabled=it; prefs.edit().putBoolean("intro_enabled",it).apply() })
 }
 Row(verticalAlignment=Alignment.CenterVertically) {
-    Text("Анимации на главной", Modifier.weight(1f))
+    Column(Modifier.weight(1f)) {
+        Text("Анимации на главной")
+        Text("Наклони или слегка встряхни телефон. Коснись ледокола для гудка, воды — для волн.",style=MaterialTheme.typography.bodySmall)
+    }
     Switch(checked=motion,onCheckedChange={ motion=it; prefs.edit().putBoolean("home_motion",it).apply() })
 }
                                 Row(verticalAlignment=Alignment.CenterVertically) {
