@@ -477,6 +477,11 @@ if(options!=null){
         outline = androidx.compose.ui.graphics.Color(0xFF60877F),
         outlineVariant = androidx.compose.ui.graphics.Color(0xFF305452)
     )) {
+        var playingIce by remember { mutableStateOf(false) }
+        if (playingIce) {
+            IceRunScreen { playingIce=false }
+            return@MaterialTheme
+        }
         Scaffold(
             containerColor = seaNavy,
             topBar = {
@@ -622,6 +627,11 @@ key(timerId) {
                                 Text(if(goal>0) price(earned)+" из "+price(goal.toDouble()) else "За месяц начислено "+price(earned),color=steelBlue,fontSize=13.sp)
                             }
                         }
+                    }
+                    OutlinedButton(onClick={playingIce=true},modifier=Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.PlayArrow,null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Ледовый рейс · Игра на 60 секунд")
                     }
 if(analytics) MonthReview(shifts,homeMonth,hidden)
                     Row(verticalAlignment=Alignment.CenterVertically) {

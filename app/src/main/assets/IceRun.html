@@ -1,0 +1,112 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Ледовый рейс · WorkHelper</title>
+<style>
+*{box-sizing:border-box;touch-action:none}body{margin:0;background:#051e29;color:#f1fffe;font:16px system-ui;user-select:none;overflow:hidden}main{height:100vh;height:100dvh;max-width:560px;margin:auto;position:relative;overflow:hidden}canvas{width:100%;height:100%;display:block}header{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:12px 5%;background:linear-gradient(#041e29ed,transparent)}small{display:block;color:#a6e6db;letter-spacing:1.6px;font-size:10px;font-weight:700}b{font:700 23px system-ui;font-variant-numeric:tabular-nums}button{border:none;font:700 16px system-ui;color:#082c35;background:#83efc9;border-radius:16px;padding:14px 22px;cursor:pointer}#pause{background:#ffffff19;color:white;padding:11px;width:46px}section{position:absolute;top:11%;left:6%;width:88%;padding:24px;text-align:center;border-radius:26px;background:#062835f5;border:1px solid #73d5da5c;box-shadow:0 18px 40px #00182150}h1{font-size:clamp(23px,7vw,34px);letter-spacing:-1px;margin:10px 0}p{font-size:15px;line-height:1.5;color:#d0e7eb;margin:10px 0 18px}#go{width:100%}strong{color:#ffd47c}footer{position:absolute;bottom:3%;width:100%;text-align:center;pointer-events:none;color:#b9e8e7;font-size:13px;font-weight:600}@media(max-height:580px){section{top:50%;transform:translateY(-50%);padding:12px}p,h1{margin:4px}footer{display:none}}
+</style>
+<main><canvas></canvas><header><div><small>ОЧКИ</small><b id="score">0</b></div><div><small>ВРЕМЯ</small><b id="clock">1:00</b></div><div><small>СЕРИЯ</small><b id="combo">×1</b></div><button id="pause" aria-label="Пауза" disabled>Ⅱ</button></header>
+<section><small id="best"></small><h1>Ледовый рейс</h1><p>Веди корабль пальцем и разбивай лёд носом. Белая льдина даёт 10 очков, <strong>золотая — 30.</strong> Каждые три попадания подряд увеличивают множитель до ×5.</p><button id="go">Начать рейс · 60 с</button></section><footer>WORKHELPER　 /　 АРКТИКА</footer></main>
+<script>
+const $=q=>document.querySelector(q), canvas=$('canvas'), c=canvas.getContext('2d'),boat=new Image()
+boat.src='data:image/png;base64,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'
+let W,H,U,water,mode='ready',best=0,time,points,chain,count,x,target,bank,ice,fx,travel=0,stamp=0,spawn,oldBest
+try{best=Number(localStorage.iceRunBest)||0}catch{}
+function fit(){
+ let d=Math.min(devicePixelRatio||1,2)
+ W=canvas.clientWidth;H=canvas.clientHeight;U=Math.min(W,H*.66)
+ canvas.width=W*d;canvas.height=H*d;c.setTransform(d,0,0,d,0,0)
+ water=c.createLinearGradient(0,0,0,H);['#063249','#087b90','#12546a','#062d40'].forEach((v,i)=>water.addColorStop(i/3,v))
+}
+function mult(){return Math.min(5,1+Math.floor(chain/3))}
+function hud(){
+ $('#score').textContent=points;$('#clock').textContent=time>=60?'1:00':'0:'+String(Math.ceil(time)).padStart(2,'0')
+ $('#combo').textContent='×'+mult();$('#best').textContent='ЛИЧНЫЙ РЕКОРД　'+best
+}
+function reset(){
+ points=chain=count=bank=0;time=60;oldBest=best;x=target=.5;spawn=.54;fx=[]
+ ice=[[.17,.54,0],[.82,.46,1],[.5,.28,0],[.32,.09,0]].map(([a,b,g],i)=>({a,b,g,r:.082,id:i+1}))
+ hud()
+}
+function overlay(done){
+ mode=done?'end':'paused';$('section').hidden=false;$('#pause').disabled=true
+ $('h1').textContent=done?(points>oldBest?'Новый рекорд!':'Рейс завершён'):'Пауза'
+ $('p').textContent='Разбито льдин — '+count+' · Очки — '+points
+ $('#go').textContent=done?'Ещё один рейс':'Продолжить'
+}
+$('#go').onclick=()=>{if(mode!=='paused')reset();mode='play';stamp=performance.now();$('section').hidden=true;$('#pause').disabled=false;$('footer').hidden=true;task=requestAnimationFrame(frame)}
+function pauseGame(){if(mode==='play'){cancelAnimationFrame(task);overlay(false)}}
+$('#pause').onclick=pauseGame
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame()})
+window.onblur=pauseGame
+function steer(e){if(mode==='play')target=Math.max(.083,Math.min(.917,(e.clientX-canvas.getBoundingClientRect().left)/W))}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);steer(e)}
+canvas.onpointermove=e=>{if(e.buttons||e.pointerType==='touch')steer(e)}
+window.onkeydown=e=>{if(e.key==='Escape')pauseGame();if(e.key==='ArrowLeft'||e.key==='ArrowRight')target=Math.max(.083,Math.min(.917,target+(e.key==='ArrowLeft'?-.13:.13)))}
+function bow(){return H*.768-U*.171}
+function update(dt){
+ time=Math.max(0,time-dt);const speed=.315+(60-time)*.0039
+ let dx=Math.min(dt*1.52,Math.max(-dt*1.52,target-x));x+=dx;bank+=(dx/dt*.115-bank)*Math.min(1,dt*10)
+ travel+=dt*speed*H;spawn-=dt
+ if(spawn<=0){
+  let a=.1+Math.random()*.8,last=ice[ice.length-1]
+  if(last)a=Math.max(last.a-.49,Math.min(last.a+.49,a))
+  ice.push({a,b:-.07,r:.065+Math.random()*.032,g:Math.random()<.19,id:Math.random()*80})
+  spawn=.76-(60-time)*.005
+ }
+ for(let f of ice){
+  f.b+=dt*speed
+  let dy=f.b*H-bow(),dist=Math.hypot((f.a-x)*W-U*.17*Math.sin(bank),dy)
+  if(dy<U*.05&&dist<U*(f.r+.034)){
+    f.dead=true;let add=(f.g?30:10)*mult();points+=add;chain++;count++
+    fx.push({a:f.a,b:f.b,g:f.g,age:0,add})
+    if(points>best){best=points;try{localStorage.iceRunBest=best}catch{}}
+  }else if(dy>U*.05&&!f.miss){chain=0;f.miss=true}
+ }
+ ice=ice.filter(f=>!f.dead&&f.b<1.12);fx=fx.filter(p=>(p.age+=dt)<.68)
+ hud();if(!time)overlay(true)
+}
+function polygon(r,id){
+ c.beginPath()
+ for(let i=0;i<8;i++){let a=i*Math.PI/4+id,l=r*(.92+.1*Math.sin(id+i*9));c.lineTo(Math.cos(a)*l,Math.sin(a)*l*.82)}
+ c.closePath();c.fill()
+}
+function draw(){
+ c.fillStyle=water;c.fillRect(0,0,W,H)
+ for(let i=0;i<150;i++){
+   let a=(i*.618%1)*W,b=(i*117.79+travel*(.65+i%5*.08))%H
+   c.fillStyle=i%3?'#98eff025':'#a4ffff42';c.fillRect(a,b,3+i%19,1.3)
+ }
+ for(let f of ice){
+  c.save();c.translate(f.a*W,f.b*H);if(f.miss)c.globalAlpha=.44
+  let r=f.r*U
+  for(let i=2;i>=0;i--){
+   c.save();c.translate(0,i*r*.16)
+   c.fillStyle=(f.g?['#ffdf78','#dc902b','#05394d77']:['#f1ffff','#82cfe2','#05394d77'])[i];polygon(r,f.id);c.restore()
+  }
+  c.fillStyle=f.g?'#ffbf39':'#d4f4ff';polygon(r*.74,f.id)
+  c.strokeStyle=f.g?'#fff5bf':'#93ccde';c.lineWidth=2;c.beginPath();c.moveTo(-.5*r,-.6*r);c.lineTo(.1*r,-.08*r);c.lineTo(-.2*r,.12*r);c.lineTo(.42*r,.66*r);c.stroke()
+  c.restore()
+ }
+ c.save();c.translate(x*W,H*.768);c.rotate(bank)
+ for(let i=0;i<96;i++){
+  let t=(i*.351+travel/U*1.3)%1
+  c.fillStyle='rgba(193,255,255,'+(.76*(1-t))+')'
+  c.beginPath();c.arc((i%2?1:-1)*U*(.05+t*.135+.014*Math.sin(i*19)),U*(-.1+t*.48),U*.009*(1-t)+.7,0,7);c.fill()
+ }
+ if(boat.naturalWidth)c.drawImage(boat,-.064*U,-.216*U,.128*U,.432*U);c.restore()
+ for(let p of fx){
+  c.save();c.translate(p.a*W,p.b*H);c.globalAlpha=1-p.age/.68
+  for(let i=0;i<14;i++){
+   c.save();c.translate(Math.sin(i*7.7)*U*(.32+.17*Math.sin(i*3))*p.age,(Math.cos(i*7.7)*.4+p.age*.28)*U*p.age);c.rotate(i+p.age*8)
+   c.fillStyle=p.g?'#ffe187':'#d6fbff';polygon(U*(.018+.01*Math.cos(i*13))*(1-p.age),i);c.restore()
+  }
+  c.fillStyle='#fff';c.font='bold 24px system-ui';c.textAlign='center';c.shadowColor='#023647';c.shadowBlur=6;c.fillText('+'+p.add,0,-U*(.08+p.age*.27));c.restore()
+ }
+}
+let task=0
+function frame(now){
+ if(mode!=='play')return
+ let dt=Math.min(.1,Math.max(0,(now-stamp)/1000));stamp=now
+ while(dt>0&&mode==='play'){let part=Math.min(dt,.016);update(part);dt-=part}
+ draw();if(mode==='play')task=requestAnimationFrame(frame)
+}
+fit();reset();draw();boat.onload=draw;window.onresize=()=>{fit();draw()}
+</script></html>
