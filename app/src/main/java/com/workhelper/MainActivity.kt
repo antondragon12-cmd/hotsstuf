@@ -242,8 +242,10 @@ fun warn(msg:String){android.widget.Toast.makeText(context,msg,android.widget.To
     var workSearch by remember { mutableStateOf("") }
     var workPeriod by remember { mutableStateOf("Все") }
     var workUnitFilter by remember { mutableStateOf("Все единицы") }
-    var showDailyReportDialog by remember { mutableStateOf(false) }
-    var dailyReportDate by remember { mutableStateOf(today()) }
+    var showReportDialog by remember { mutableStateOf(false) }
+    var reportEndDate by remember { mutableStateOf(today()) }
+    var rangeMode by remember { mutableStateOf(false) }
+    var reportStartDate by remember { mutableStateOf(today()) }
     var hourlyRate by remember { mutableDoubleStateOf(prefs.getFloat("hourly_rate", HOURLY_RATE.toFloat()).toDouble()) }
     var rateInput by remember { mutableStateOf(hourlyRate.toString()) }
     var showRateDialog by remember { mutableStateOf(false) }
@@ -806,12 +808,12 @@ Surface(shape=RoundedCornerShape(18.dp),color=deepBlue) {
                                         }
                                         Spacer(Modifier.height(8.dp))
                                         OutlinedButton(
-                                            onClick={dailyReportDate=today(); showDailyReportDialog=true},
+                                            onClick={reportStartDate=today(); reportEndDate=reportStartDate; rangeMode=false; showReportDialog=true},
                                             modifier=Modifier.fillMaxWidth()
                                         ) {
                                             Icon(Icons.Default.Description, null)
                                             Spacer(Modifier.width(8.dp))
-                                            Text("Сформировать отчёт за день")
+                                            Text("Сформировать отчёт")
                                         }
                                         Spacer(Modifier.height(10.dp))
                                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -1157,22 +1159,30 @@ if(recovery) AlertDialog(onDismissRequest={recovery=false},title={Text("Заме
             }) { Text("Сохранить") }},
             dismissButton={TextButton(onClick={showStockDialog=false;editingStockIndex=-1}) { Text("Отмена") }}
         )
-        if (showDailyReportDialog) AlertDialog(
-            onDismissRequest={showDailyReportDialog=false},
-            title={Text("Рабочий отчёт за день")},
+        if (showReportDialog) AlertDialog(
+            onDismissRequest={showReportDialog=false},
+            title={Text("Рабочий отчёт")},
             text={
-                Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Text("Выбери дату. Отчёт соберёт смены и записи о выполненных работах за этот день.")
-                    DatePickerButton("Дата отчёта", dailyReportDate) { dailyReportDate=it }
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected=!rangeMode,onClick={rangeMode=false},label={Text("За день")})
+                        FilterChip(selected=rangeMode,onClick={rangeMode=true},label={Text("За период")})
+                    }
+                    DatePickerButton(if(rangeMode) "С" else "Дата отчёта", reportStartDate) { reportStartDate=it }
+                    if(rangeMode) {
+                        DatePickerButton("По", reportEndDate) { reportEndDate=it }
+                        if(!validReportRange(reportStartDate,reportEndDate))
+                            Text("Конец периода раньше начала",color=MaterialTheme.colorScheme.error)
+                        else Text("Обе даты входят в отчёт.",style=MaterialTheme.typography.bodySmall)
+                    }
+                    Text("В отчёте будут смены, ставки, начисления, работы и материалы.",style=MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton={TextButton(onClick={
-                if(validDate(dailyReportDate)) {
-                    shareDailyWorkReport(context,dailyReportDate,shifts,workRecords)
-                    showDailyReportDialog=false
-                }
+            confirmButton={TextButton(enabled=!rangeMode || validReportRange(reportStartDate,reportEndDate),onClick={
+                shareWorkReport(context,reportStartDate,if(rangeMode) reportEndDate else reportStartDate,shifts,workRecords)
+                showReportDialog=false
             }) { Text("Сформировать") }},
-            dismissButton={TextButton(onClick={showDailyReportDialog=false}) { Text("Отмена") }}
+            dismissButton={TextButton(onClick={showReportDialog=false}) { Text("Отмена") }}
         )
         if (showWorkDialog) AlertDialog(
             onDismissRequest={showWorkDialog=false; editingWorkIndex=-1},
@@ -1871,41 +1881,48 @@ fun loadPayments(raw:String):List<Payment> = runCatching {
 
 private fun xmlEscape(value: String): String = value.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&apos;")
 
-private fun shareDailyWorkReport(
-    context: android.content.Context,
-    date: String,
-    shifts: List<Shift>,
-    works: List<WorkRecord>
-) {
-    val dayShifts = shifts.filter { it.date == date }
-    val dayWorks = works.filter { it.date == date }
-    val totalShiftHours = dayShifts.sumOf { it.hours }
-    val totalWorkHours = dayWorks.sumOf { it.hours }
-    val earned = dayShifts.sumOf { it.hours * it.rate }
-    val materialTotals = dayWorks
+internal fun validReportRange(start:String,end:String):Boolean {
+    val first=parseDate(start) ?: return false
+    val last=parseDate(end) ?: return false
+    return first <= last
+}
+
+internal fun buildWorkReport(start:String,end:String,shifts:List<Shift>,works:List<WorkRecord>):String {
+    val first=requireNotNull(parseDate(start))
+    val last=requireNotNull(parseDate(end))
+    require(first <= last)
+    fun <T> select(rows:List<T>,dateOf:(T)->String) = rows.mapNotNull { row ->
+        parseDate(dateOf(row))?.takeIf { it in first..last }?.let { it to row }
+    }.sortedBy { it.first }.map { it.second }
+    val periodShifts=select(shifts){it.date}
+    val periodWorks=select(works){it.date}
+    val totalShiftHours = periodShifts.sumOf { it.hours }
+    val totalWorkHours = periodWorks.sumOf { it.hours }
+    val earned = periodShifts.sumOf { it.hours * it.rate }
+    val materialTotals = periodWorks
         .filter { it.material.isNotBlank() }
         .groupBy { it.material.trim() to it.unit }
         .mapValues { (_, records) -> records.sumOf { it.quantity } }
         .toList()
         .sortedBy { it.first.first.lowercase(Locale("ru")) }
 
-    val report = buildString {
+    return buildString {
         appendLine("РАБОЧИЙ ОТЧЁТ")
-        appendLine("Дата: $date")
+        appendLine(if(start==end) "Дата: $start" else "Период: $start — $end")
         appendLine("Сформировано в приложении WorkHelper")
         appendLine()
         appendLine("1. УЧЁТ РАБОЧЕГО ВРЕМЕНИ")
-        if (dayShifts.isEmpty()) appendLine("Смен за этот день нет.")
-        else dayShifts.forEachIndexed { index, shift ->
-            appendLine("${index + 1}. ${formatHours(shift.hours)} ч · ставка ${money(shift.rate)}/ч · начислено ${money(shift.hours * shift.rate)}")
+        if (periodShifts.isEmpty()) appendLine("Смен за выбранное время нет.")
+        else periodShifts.forEachIndexed { index, shift ->
+            appendLine("${index + 1}. ${shift.date} · ${formatHours(shift.hours)} ч · ставка ${money(shift.rate)}/ч · начислено ${money(shift.hours * shift.rate)}")
             if (shift.note.isNotBlank()) appendLine("   Примечание: ${shift.note}")
         }
         appendLine("Итого по сменам: ${formatHours(totalShiftHours)} ч · ${money(earned)}")
         appendLine()
         appendLine("2. ВЫПОЛНЕННЫЕ РАБОТЫ")
-        if (dayWorks.isEmpty()) appendLine("Записей о работах за этот день нет.")
-        else dayWorks.forEachIndexed { index, work ->
-            appendLine("${index + 1}. ${work.vessel.ifBlank { "Судно не указано" }}")
+        if (periodWorks.isEmpty()) appendLine("Записей о работах за выбранное время нет.")
+        else periodWorks.forEachIndexed { index, work ->
+            appendLine("${index + 1}. ${work.date} · ${work.vessel.ifBlank { "Судно не указано" }}")
             if(work.room.isNotBlank() || work.roomDetail.isNotBlank()) appendLine("   Помещение: ${listOf(work.room,work.roomDetail).filter{it.isNotBlank()}.joinToString(" · ")}")
             appendLine("   Работа: ${work.workType}")
             appendLine("   Объём: ${formatHours(work.quantity)} ${work.unit}")
@@ -1913,7 +1930,7 @@ private fun shareDailyWorkReport(
             if (work.hours > 0) appendLine("   Затрачено: ${formatHours(work.hours)} ч")
             if (work.note.isNotBlank()) appendLine("   Примечание: ${work.note}")
         }
-        appendLine("Итого записано работ: ${dayWorks.size} · трудозатраты ${formatHours(totalWorkHours)} ч")
+        appendLine("Итого записано работ: ${periodWorks.size} · трудозатраты ${formatHours(totalWorkHours)} ч")
         appendLine()
         appendLine("3. МАТЕРИАЛЫ, УКАЗАННЫЕ В ЗАПИСЯХ")
         if (materialTotals.isEmpty()) appendLine("Материалы не указаны.")
@@ -1924,6 +1941,10 @@ private fun shareDailyWorkReport(
         appendLine("Примечание: объёмы материалов собраны из записей о работах. Это не подтверждённое складское списание.")
     }
 
+}
+private fun shareWorkReport(context:android.content.Context,start:String,end:String,shifts:List<Shift>,works:List<WorkRecord>) {
+    val report=buildWorkReport(start,end,shifts,works)
+    val date=if(start==end) start else "$start — $end"
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, "Рабочий отчёт за $date")
